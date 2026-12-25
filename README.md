@@ -17,7 +17,7 @@ This repository contains the first integrated platform foundation:
 - Supabase schema for accounts, projects, builds, assets, activity and permissions.
 - Render deployment blueprint and GitHub Actions checks.
 
-**Important:** this is a working foundation, not a claim that every advanced feature is production-ready. The current build endpoint performs static project validation and stores a build report. It deliberately blocks compilation until a disposable isolated build runner is implemented; it does not run Gradle, TypeScript or generated code inside the web API. Minecraft gameplay tests require real supported game/server runtimes. The engine reports unavailable tests as not-run, never as passed. AI generation requires an AI provider to be configured. Java mods that use your separate main mod must declare its coordinates/API; this repository does not recreate that main mod.
+**Important:** this is a working foundation, not a claim that every advanced feature is production-ready. The build endpoint performs static validation and can dispatch to a separately deployed isolated runner through protocol v1 (see `docs/build-runner-protocol.md`). If that runner is not configured, execution stays blocked. The web API never runs Gradle, TypeScript or generated code itself. Minecraft gameplay tests require real supported game/server runtimes. The engine reports unavailable tests as not-run, never as passed. AI generation requires an AI provider to be configured. Java mods that use your separate main mod must declare its coordinates/API; this repository does not recreate that main mod.
 
 ## Run locally
 1. Install Node.js 20+.
@@ -32,7 +32,7 @@ This repository contains the first integrated platform foundation:
 - Discord: create an application/bot, invite it with `bot` and `applications.commands` scopes, then configure the bot variables. Register commands with `npm run discord:register`.
 
 ## Security notes
-Never commit secrets. The first scaffold does not yet include end-user authentication, full project-level authorization, production RLS policies, or isolated build execution. Treat it as a development preview: do not expose private user data or enable public project creation on a production deployment until Supabase Auth/JWT verification, ownership checks and restrictive RLS policies are completed. The service-role key must remain server-only. Build execution is currently not implemented: setting `BUILD_RUNNER_ENABLED` does not activate a runner. Do not expose a Docker socket or execute untrusted generated code in the API process. Production builds must run in disposable containers with CPU, memory, disk, time and network limits.
+Never commit secrets. The first scaffold does not yet include end-user authentication, full project-level authorization, production RLS policies, or isolated build execution. Treat it as a development preview: do not expose private user data or enable public project creation on a production deployment until Supabase Auth/JWT verification, ownership checks and restrictive RLS policies are completed. The service-role key must remain server-only. Build execution requires a separately deployed runner implementing protocol v1; setting `BUILD_RUNNER_ENABLED` alone is not sufficient. Do not enable it until the runner is secured and reviewed. Do not expose a Docker socket or execute untrusted generated code in the API process. Production builds must run in disposable containers with CPU, memory, disk, time and network limits.
 
 ## Project structure
 - `src/server`: HTTP API and middleware

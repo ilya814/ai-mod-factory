@@ -29,7 +29,7 @@ async function submitAuth(event) {
  if (!authConfig?.enabled) return showAuth("Supabase Auth is nog niet geconfigureerd op de server.");
  const form = new FormData(event.currentTarget);
  const endpoint = authMode==="login" ? "/auth/v1/token?grant_type=password" : "/auth/v1/signup";
- const response = await fetch(authConfig.url.replace(/\\/$/,"")+endpoint,{method:"POST",headers:{"content-type":"application/json",apikey:authConfig.publishableKey},body:JSON.stringify({email:form.get("email"),password:form.get("password")})});
+ const response = await fetch(authConfig.url.replace(/\//$/,"")+endpoint,{method:"POST",headers:{"content-type":"application/json",apikey:authConfig.publishableKey},body:JSON.stringify({email:form.get("email"),password:form.get("password")})});
  const data = await response.json().catch(()=>({}));
  if (!response.ok) return showAuth(data.msg || data.message || data.error_description || data.error || "Authenticatie mislukt.");
  if (data.access_token) {
@@ -44,7 +44,7 @@ async function submitAuth(event) {
 }
 async function refreshSessionIfNeeded() {
  if (!session?.refresh_token || session.expires_at > Math.floor(Date.now()/1000)+60) return;
- const response = await fetch(authConfig.url.replace(/\\/$/,"")+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{"content-type":"application/json",apikey:authConfig.publishableKey},body:JSON.stringify({refresh_token:session.refresh_token})});
+ const response = await fetch(authConfig.url.replace(/\//$/,"")+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{"content-type":"application/json",apikey:authConfig.publishableKey},body:JSON.stringify({refresh_token:session.refresh_token})});
  const data = await response.json().catch(()=>({}));
  if (!response.ok || !data.access_token) { saveSession(null); return; }
  saveSession(data);
@@ -75,7 +75,7 @@ $("#view").addEventListener("click",async e=>{const g=e.target.closest("[data-go
 $("#language").addEventListener("change",e=>{state.lang=e.target.value;document.querySelectorAll("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));go(state.view);});
 $("#view").addEventListener("submit",e=>{if(e.target.id==="auth-form")submitAuth(e).catch(err=>showAuth(err.message));});
 $("#view").addEventListener("click",e=>{if(e.target.closest("#auth-toggle")){authMode=authMode==="login"?"signup":"login";showAuth();}});
-$("#sign-out")?.addEventListener("click",async()=>{if(session?.access_token&&authConfig?.enabled){await fetch(authConfig.url.replace(/\\/$/,"")+"/auth/v1/logout",{method:"POST",headers:{apikey:authConfig.publishableKey,authorization:"Bearer "+session.access_token}}).catch(()=>{});}saveSession(null);state.projects=[];state.builds=[];state.workers=[];authMode="login";showAuth("Je bent uitgelogd.");});
+$("#sign-out")?.addEventListener("click",async()=>{if(session?.access_token&&authConfig?.enabled){await fetch(authConfig.url.replace(/\//$/,"")+"/auth/v1/logout",{method:"POST",headers:{apikey:authConfig.publishableKey,authorization:"Bearer "+session.access_token}}).catch(()=>{});}saveSession(null);state.projects=[];state.builds=[];state.workers=[];authMode="login";showAuth("Je bent uitgelogd.");});
 async function initialize() {
  try { authConfig=await fetch("/api/auth/config").then(r=>r.json()); } catch { authConfig={enabled:false}; }
  if(authConfig.enabled){await refreshSessionIfNeeded();if(!session?.access_token){showAuth();return;}}

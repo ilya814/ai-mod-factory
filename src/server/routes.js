@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router } from "express";\nimport { createHash, randomInt } from "node:crypto";
 import { z } from "zod";
 import { orchestrator } from "../core/orchestrator.js";
 import { store } from "../core/store.js";
@@ -7,7 +7,7 @@ import { validateJavaProject } from "../engines/java.js";
 import { requestBuild } from "../engines/build-manager.js";
 import { exportProject } from "../engines/exporter.js";
 import { isSafeProjectPath } from "../core/project-path.js";
-import { getPublicAuthConfig, requireAuth } from "./auth.js";
+import { getPublicAuthConfig, requireAuth, requireDiscordBot } from "./auth.js";
 
 export const apiRouter = Router();
 const projectInput = z.object({
@@ -21,7 +21,28 @@ const projectInput = z.object({
 
 apiRouter.get("/health", (_req, res) => res.json({ ok: true, service: "ai-mod-factory", time: new Date().toISOString() }));
 apiRouter.get("/auth/config", (_req, res) => res.json(getPublicAuthConfig()));
+apiRouter.post("/discord/link", requireDiscordBot, async (req, res, next) => {
+  try {
+    const code = z.string().regex(/^\\d{6}$/).parse(req.body?.code);
+    const existing = await store.getDiscordAccount(req.discordId);
+    if (existing) return res.status(existing.user_id === req.body?.userId ? 200 : 409).json({ error: "This Discord account is already linked. Contact support to change the link." });
+    const codeHash = createHash("sha256").update(code).digest("hex");
+    const userId = await store.consumeDiscordLinkCode(codeHash);
+    if (!userId) return res.status(400).json({ error: "Link code is invalid, expired or already used. Generate a new code in your account settings." });
+    await store.linkDiscordAccount(req.discordId, userId);
+    res.json({ linked: true });
+  } catch (e) { next(e); }
+});
 apiRouter.use(requireAuth);
+apiRouter.post("/discord/link-code", async (req, res, next) => {
+  try {
+    const code = String(randomInt(100000, 1000000));
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    const codeHash = createHash("sha256").update(code).digest("hex");
+    await store.createDiscordLinkCode(req.user.id, codeHash, expiresAt);
+    res.json({ code, expiresAt, expiresInSeconds: 600 });
+  } catch (e) { next(e); }
+});
 apiRouter.get("/workers", (_req, res) => res.json({ workers: orchestrator.listWorkers() }));
 apiRouter.get("/projects", async (req, res, next) => {
   try { res.json({ projects: await store.listProjects(req.user.id) }); } catch (e) { next(e); }

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#10101b"><meta name="description" content="AI Mod Factory — Minecraft Java mods en Bedrock add-ons maken met AI.">
+  <title>AI Mod Factory</title><link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#"><span class="brand-mark">MF</span><span>AI Mod <b>Factory</b></span></a>
+      <div class="side-label" data-i18n="workspace">WORKSPACE</div>
+      <nav id="navigation">
+        <button class="nav active" data-view="dashboard">▦ <span data-i18n="dashboard">Dashboard</span></button>
+        <button class="nav" data-view="projects">▣ <span data-i18n="projects">My Projects</span></button>
+        <button class="nav" data-view="create">＋ <span data-i18n="create">Create Project</span></button>
+        <button class="nav" data-view="creator">✧ <span data-i18n="creator">AI Mod Creator</span></button>
+        <button class="nav" data-view="assets">◇ <span data-i18n="assets">Asset Library</span></button>
+        <button class="nav" data-view="builds">⌁ <span data-i18n="builds">Build & Testing</span></button>
+        <button class="nav" data-view="fixes">⚒ <span data-i18n="fixes">Bug Fixes</span></button>
+        <button class="nav" data-view="library">▤ <span data-i18n="library">Mod Library</span></button>
+      </nav>
+      <div class="sidebar-bottom"><div class="status-dot"></div><span>Factory API <small id="api-status">checking…</small></span></div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><div><div class="eyebrow">MINECRAFT DEVELOPMENT PLATFORM</div><h1 id="page-title">Dashboard</h1></div>
+        <div class="top-actions"><select id="language" aria-label="Language"><option value="nl">Nederlands</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option></select><button class="avatar">MF</button></div>
+      </header>
+      <section id="view" aria-live="polite"></section>
+      <footer>AI Mod Factory <span>•</span> Build, create, test, improve.</footer>
+    </main>
+  </div>
+  <div id="toast" role="status"></div><script type="module" src="/app.js"></script>
+</body></html>

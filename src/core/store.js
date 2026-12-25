@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import { nanoid } from "nanoid";\nimport { randomUUID } from "node:crypto";
+import { nanoid } from "nanoid";
+import { randomUUID } from "node:crypto";
 
 const memory = { projects: [], builds: [], assets: [], files: [], assetContents: new Map(), discordLinkCodes: [], discordAccounts: [] };
 const normalizeProject = p => ({ ...p, ownerId: p.owner_id ?? p.ownerId, minecraftVersion: p.minecraft_version ?? p.minecraftVersion });

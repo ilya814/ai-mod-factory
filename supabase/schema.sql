@@ -76,3 +76,15 @@ alter table public.activity_log enable row level security;
 
 -- Production policies should bind user IDs to auth.uid() and project_members.
 -- The service-role key is server-only and must never be exposed to the browser.
+
+create table if not exists public.project_files (
+  id uuid primary key default gen_random_uuid(),
+  project_id text not null references public.projects(id) on delete cascade,
+  path text not null,
+  content text not null,
+  version integer not null default 1,
+  created_at timestamptz not null default now(),
+  unique(project_id,path)
+);
+alter table public.project_files enable row level security;
+create index if not exists project_files_project_idx on public.project_files(project_id);

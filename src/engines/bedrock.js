@@ -17,6 +17,10 @@ export function validateBedrockProject(project = {}, files = []) {
       let parsed;
       try { parsed = JSON.parse(value); }
       catch { add(issues, "error", "INVALID_JSON", "JSON file cannot be parsed.", path); continue; }
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        add(issues, "error", "JSON_ROOT_INVALID", "JSON document root must be an object.", path);
+        continue;
+      }
       if (path === "manifest.json" || path.endsWith("/manifest.json")) {
         manifestCount++;
         if (!uuid(parsed.header?.uuid)) add(issues, "error", "MANIFEST_HEADER_UUID", "Manifest header needs a valid UUID.", path);
@@ -26,6 +30,13 @@ export function validateBedrockProject(project = {}, files = []) {
           if (!uuid(module.uuid)) add(issues, "error", "MANIFEST_MODULE_UUID", `Module ${i + 1} needs a valid UUID.`, path);
           if (!Array.isArray(module.version) || module.version.length !== 3) add(issues, "error", "MANIFEST_MODULE_VERSION", `Module ${i + 1} needs a three-part version.`, path);
           if (module.type === "script" && !module.entry) add(issues, "warning", "SCRIPT_ENTRY_MISSING", "Script module should declare an entry file.", path);
+          if (module.type === "script" && module.entry) {
+            const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
+            const entryPath = folder + String(module.entry).replace(/^\.\//, "");
+            if (module.entry.startsWith("/") || entryPath.split("/").includes("..") || !paths.has(entryPath)) {
+              add(issues, "error", "SCRIPT_ENTRY_NOT_FOUND", "Script module entry file is missing or unsafe.", path);
+            }
+          }
         }
       }
     }

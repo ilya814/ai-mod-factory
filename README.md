@@ -13,7 +13,7 @@ This repository contains the first integrated platform foundation:
 - Validation-first build history with persisted reports, issue details and explicit `not_run` test states.
 - Project file versions and strict relative-path validation.
 - Java/Bedrock source ZIP downloads and validated Bedrock `.mcpack` / `.mcaddon` packaging.
-- Discord slash-command bot using the same API.
+- Discord slash-command bot using the same API, with one-time eight-digit account linking so linked users share website projects and build history.
 - Supabase Auth email/password sign-in and sign-up screen, server-side JWT verification, owner-scoped project/build/asset access, and owner-based RLS policy definitions.
 - Render deployment blueprint and GitHub Actions checks.
 
@@ -29,10 +29,10 @@ This repository contains the first integrated platform foundation:
 ## Deploy
 - Render: create a Web Service from this repository; the included `render.yaml` describes the service.
 - Supabase: run `supabase/schema.sql` in the SQL editor, then configure the environment variables.
-- Discord: create an application/bot, invite it with `bot` and `applications.commands` scopes, then configure the bot variables. Register commands with `npm run discord:register`.
+- Discord: create an application/bot, invite it with `bot` and `applications.commands` scopes, configure `DISCORD_TOKEN`, `DISCORD_CLIENT_ID` and the same random `DISCORD_API_TOKEN` on the API and bot services. Register commands with `npm run discord:register`. In the website Settings page generate an eight-digit link code, then run `/link code:<code>` in Discord.
 
 ## Security notes
-Never commit secrets. Configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (or legacy `SUPABASE_ANON_KEY`) and the server-only `SUPABASE_SERVICE_ROLE_KEY`. When Supabase Auth is configured, the dashboard requires an account session and the API verifies bearer tokens with Supabase Auth; project, build and asset queries are scoped to the authenticated owner. The SQL schema defines owner-based RLS policies as defense in depth, but those policies still need to be applied to the intended Supabase project. Do not point this app at an unrelated Supabase project. The local demo identity is available only outside production when Supabase is not configured. Discord account linking and its production authorization bridge are not yet complete; do not expose the Discord bot publicly with production data until that integration is finished. Build execution requires a separately deployed runner implementing protocol v1; setting `BUILD_RUNNER_ENABLED` alone is not sufficient. Do not enable it until the runner is secured and reviewed. Do not expose a Docker socket or execute untrusted generated code in the API process. Production builds must run in disposable containers with CPU, memory, disk, time and network limits.
+Never commit secrets. Configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (or legacy `SUPABASE_ANON_KEY`) and the server-only `SUPABASE_SERVICE_ROLE_KEY`. When Supabase Auth is configured, the dashboard requires an account session and the API verifies bearer tokens with Supabase Auth; project, build and asset queries are scoped to the authenticated owner. The SQL schema defines owner-based RLS policies as defense in depth, but those policies still need to be applied to the intended Supabase project. Do not point this app at an unrelated Supabase project. The local demo identity is available only outside production when Supabase is not configured. Discord account linking uses short-lived, single-use hashed codes and a shared server-side bot token. Apply the updated schema to the correct Supabase project before enabling it. Keep `DISCORD_API_TOKEN` secret and identical only on the API and bot services. Build execution requires a separately deployed runner implementing protocol v1; setting `BUILD_RUNNER_ENABLED` alone is not sufficient. Do not enable it until the runner is secured and reviewed. Do not expose a Docker socket or execute untrusted generated code in the API process. Production builds must run in disposable containers with CPU, memory, disk, time and network limits.
 
 ## Project structure
 - `src/server`: HTTP API and middleware

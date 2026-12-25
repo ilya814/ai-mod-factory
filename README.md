@@ -20,6 +20,40 @@ This repository contains the first integrated platform foundation:
 
 **Important:** this is a working foundation, not a claim that every advanced feature is production-ready. The build endpoint performs static validation and can dispatch to a separately deployed isolated runner through protocol v1 (see `docs/build-runner-protocol.md`). If that runner is not configured, execution stays blocked. The web API never runs Gradle, TypeScript or generated code itself. Minecraft gameplay tests require real supported game/server runtimes. The engine reports unavailable tests as not-run, never as passed. AI generation requires an AI provider to be configured. Java mods that use your separate main mod must declare its coordinates/API; this repository does not recreate that main mod.
 
+
+## Environment variables
+
+Configure these values in Vercel Project Settings → Environment Variables. Select Production, Preview and Development where appropriate. Never put secret values in GitHub or browser code.
+
+| Variable | Purpose | Where to get it |
+| --- | --- | --- |
+| `NODE_ENV` | Runtime mode; use `production` on hosting. | Set manually; Vercel also supplies its own platform context. |
+| `PORT` | Local Node.js server port. | Choose a free local port; Vercel manages hosted ports. |
+| `APP_URL` | Allowed website origin for API CORS. | Your deployed Vercel domain, e.g. `https://<project>.vercel.app`. |
+| `SUPABASE_URL` | Supabase project endpoint. | Supabase → Project Settings → API. Already set in `.env.example`. |
+| `SUPABASE_PUBLISHABLE_KEY` | Public key used for Supabase Auth. | Supabase → Project Settings → API Keys → Publishable key. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only database/storage key; bypasses RLS. | Supabase → Project Settings → API Keys → Secret keys → service-role secret. Never expose it. |
+| `SUPABASE_ANON_KEY` | Legacy fallback if no publishable key is set. | Supabase → Project Settings → API Keys → legacy anon key, if shown. Normally leave blank. |
+| `AI_PROVIDER` | Provider adapter. Currently only `openai-compatible` is supported. | Set this exact value manually. |
+| `AI_BASE_URL` | OpenAI-compatible API base URL. | Your chosen AI provider's API documentation/dashboard. |
+| `AI_API_KEY` | Secret key for that AI provider. | Create an API key in that provider's developer dashboard. Keep it server-side. |
+| `AI_MODEL` | Model identifier accepted by that provider. | Provider's model list/API documentation. |
+| `DISCORD_TOKEN` | Discord bot token. | Discord Developer Portal → Applications → your app → Bot → Reset Token/Copy. |
+| `DISCORD_CLIENT_ID` | Discord application ID. | Discord Developer Portal → your app → General Information → Application ID. |
+| `DISCORD_GUILD_ID` | Optional test server ID for instant guild command registration. | Discord → enable Developer Mode → right-click your server → Copy Server ID. Leave blank for global commands. |
+| `DISCORD_API_TOKEN` | Private shared token between bot and API. | Generate your own long random secret; use the same value on both services. |
+| `DISCORD_API_BASE_URL` | Optional full API URL used by the bot. | Your Vercel deployment URL, e.g. `https://<project>.vercel.app`; otherwise leave blank to use host/port fallback. |
+| `DISCORD_API_HOST` | Optional hostname for a separately hosted API. | The API host supplied by your hosting provider. Only used when base URL is blank. |
+| `DISCORD_API_PORT` | Port for the host/port fallback. | Set to the API service's listening port; local default is `10000`. |
+| `BUILD_RUNNER_ENABLED` | Explicitly enables remote build execution. | Keep `false` until a secured isolated runner exists. |
+| `BUILD_RUNNER_URL` | HTTPS endpoint of the isolated build runner. | Supplied by the runner hosting/deployment. Not available until one is deployed. |
+| `BUILD_RUNNER_TOKEN` | Secret bearer token for the runner. | Generate a long random secret and configure the identical value on the runner. |
+| `BUILD_TIMEOUT_MS` | Maximum request timeout in milliseconds (capped at 30 minutes). | Choose a value; default `900000` (15 minutes). |
+| `MAX_PARALLEL_BUILDS` | Concurrency hint sent to the isolated runner. | Choose a number; default `3`. The runner must enforce it globally. |
+| `JAVA_MAIN_MOD_COORDINATES` | Optional default Maven coordinates for your separately maintained Java main mod (`group:artifact:version`). | Get the coordinates from your main mod's Maven publication/build configuration. Project-specific settings override this value. |
+
+`API_BASE_URL` is not required by the website; browser requests use relative `/api` paths. The Discord bot can use `DISCORD_API_BASE_URL`, or fall back to `DISCORD_API_HOST` + `DISCORD_API_PORT`.
+
 ## Run locally
 1. Install Node.js 20+.
 2. Copy `.env.example` to `.env` and fill in the values you have.

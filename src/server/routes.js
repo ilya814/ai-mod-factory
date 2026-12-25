@@ -27,6 +27,13 @@ apiRouter.post("/projects", async (req, res, next) => {
     res.status(201).json({ project });
   } catch (e) { next(e); }
 });
+apiRouter.get("/projects/:id/files", async (req, res, next) => {
+  try {
+    const project = await store.getProject(req.params.id);
+    if (!project) return res.status(404).json({ error: "Project not found" });
+    res.json({ files: await store.listProjectFiles(project.id) });
+  } catch (e) { next(e); }
+});
 apiRouter.get("/projects/:id", async (req, res, next) => {
   try {
     const project = await store.getProject(req.params.id);
@@ -51,6 +58,7 @@ apiRouter.post("/projects/:id/ai", async (req, res, next) => {
     const project = await store.getProject(req.params.id);
     if (!project) return res.status(404).json({ error: "Project not found" });
     const result = await orchestrator.run({ project, prompt, requestedBy: req.header("x-user-id") || "local-demo" });
+    if (result.generatedFiles?.length) await store.saveProjectFiles(project.id, result.generatedFiles);
     res.json(result);
   } catch (e) { next(e); }
 });

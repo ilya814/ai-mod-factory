@@ -74,7 +74,7 @@ alter table public.builds enable row level security;
 alter table public.assets enable row level security;
 alter table public.activity_log enable row level security;
 
--- Production policies should bind user IDs to auth.uid() and project_members.
+-- Production policies should bind user IDs to (select auth.uid()) and project_members.
 -- The service-role key is server-only and must never be exposed to the browser.
 
 create table if not exists public.project_files (

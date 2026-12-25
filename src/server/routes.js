@@ -5,6 +5,7 @@ import { store } from "../core/store.js";
 import { validateBedrockProject } from "../engines/bedrock.js";
 import { validateJavaProject } from "../engines/java.js";
 import { requestBuild } from "../engines/build-manager.js";
+import { exportProject } from "../engines/exporter.js";
 import { isSafeProjectPath } from "../core/project-path.js";
 
 export const apiRouter = Router();
@@ -45,6 +46,21 @@ apiRouter.get("/projects/:id/files", async (req, res, next) => {
     if (!project) return res.status(404).json({ error: "Project not found" });
     res.json({ files: await store.listProjectFiles(project.id) });
   } catch (e) { next(e); }
+});
+apiRouter.get("/projects/:id/export", async (req, res, next) => {
+  try {
+    const project = await store.getProject(req.params.id);
+    if (!project) return res.status(404).json({ error: "Project not found" });
+    const files = await store.listProjectFiles(project.id);
+    const artifact = await exportProject(project, files, String(req.query.format || (project.platform === "bedrock" ? "pack" : "source")));
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader("Content-Disposition", `attachment; filename="${artifact.filename}"`);
+    res.setHeader("Content-Length", artifact.buffer.length);
+    res.send(artifact.buffer);
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message, report: e.report });
+    next(e);
+  }
 });
 apiRouter.get("/projects/:id", async (req, res, next) => {
   try {

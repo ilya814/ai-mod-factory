@@ -245,3 +245,33 @@ create policy ai_mod_factory_assets_delete_own on storage.objects
     bucket_id = 'ai-mod-factory-assets'
     and (storage.foldername(name))[1] = (select auth.uid()::text)
   );
+
+-- Immutable project snapshots support manual backups, AI change safety and restore points.
+create table if not exists public.project_backups (
+  id uuid primary key default gen_random_uuid(),
+  project_id text not null references public.projects(id) on delete cascade,
+  created_by text not null,
+  reason text not null default 'Manual backup',
+  snapshot jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists project_backups_project_created_idx on public.project_backups(project_id, created_at desc);
+alter table public.project_backups enable row level security;
+
+drop policy if exists project_backups_select_owner on public.project_backups;
+create policy project_backups_select_owner on public.project_backups
+  for select to authenticated using (exists (
+    select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid()::text)
+  ));
+drop policy if exists project_backups_insert_owner on public.project_backups;
+create policy project_backups_insert_owner on public.project_backups
+  for insert to authenticated with check (
+    created_by = (select auth.uid()::text) and exists (
+      select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid()::text)
+    )
+  );
+drop policy if exists project_backups_delete_owner on public.project_backups;
+create policy project_backups_delete_owner on public.project_backups
+  for delete to authenticated using (exists (
+    select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid()::text)
+  ));

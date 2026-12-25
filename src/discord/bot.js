@@ -28,14 +28,12 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === "projects") {
       const r = await fetch(`${api}/api/projects`, { headers });
       const data = await r.json();
-      return interaction.editReply(r.ok ? (data.projects?.length ? data.projects.map(p => `• **${p.name}** (${p.platform}) — \`${p.id}\``).join("
-") : "Nog geen projecten gevonden.") : (data.error || "Account niet gekoppeld."));
+      return interaction.editReply(r.ok ? (data.projects?.length ? data.projects.map(p => `• **${p.name}** (${p.platform}) — \`${p.id}\``).join("\n") : "Nog geen projecten gevonden.") : (data.error || "Account niet gekoppeld."));
     }
     if (interaction.commandName === "workers") {
       const r = await fetch(`${api}/api/workers`, { headers });
       const data = await r.json();
-      return interaction.editReply(r.ok ? data.workers.map(w => `• **${w.name}** — ${w.capabilities.join(", ")}`).join("
-") : (data.error || "Account niet gekoppeld."));
+      return interaction.editReply(r.ok ? data.workers.map(w => `• **${w.name}** — ${w.capabilities.join(", ")}`).join("\n") : (data.error || "Account niet gekoppeld."));
     }
     if (interaction.commandName === "ask") {
       const projectId = interaction.options.getString("project_id", true);

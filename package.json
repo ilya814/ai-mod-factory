@@ -4,13 +4,15 @@
   "private": true,
   "description": "AI-powered Minecraft Java mod and Bedrock add-on factory",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node src/server/index.js",
     "dev": "node --watch src/server/index.js",
     "discord": "node src/discord/bot.js",
     "discord:register": "node src/discord/register-commands.js",
-    "check": "node --check src/server/index.js && node --check src/core/orchestrator.js && node --check src/discord/bot.js",
+    "check": "find src test -name '*.js' -print0 | xargs -0 -n1 node --check",
     "test": "node --test"
   },
   "dependencies": {

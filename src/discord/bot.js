@@ -4,7 +4,7 @@ const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error("DISCORD_TOKEN is missing.");
 const apiHost = process.env.DISCORD_API_HOST;
 const internalApi = apiHost ? `http://${apiHost}:${process.env.DISCORD_API_PORT || "10000"}` : "http://localhost:3000";
-const api = (process.env.DISCORD_API_BASE_URL || internalApi).replace(/\/$/, "");
+const api = (process.env.DISCORD_API_BASE_URL || process.env.API_BASE_URL || internalApi).replace(/\/$/, "");
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
 function botHeaders(interaction) {

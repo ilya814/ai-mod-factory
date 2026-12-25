@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
-import { nanoid } from "nanoid";
+import { nanoid } from "nanoid";\nimport { randomUUID } from "node:crypto";
 
-const memory = { projects: [], builds: [], assets: [], files: [], discordLinkCodes: [], discordAccounts: [] };
+const memory = { projects: [], builds: [], assets: [], files: [], assetContents: new Map(), discordLinkCodes: [], discordAccounts: [] };
 const normalizeProject = p => ({ ...p, ownerId: p.owner_id ?? p.ownerId, minecraftVersion: p.minecraft_version ?? p.minecraftVersion });
 const supabase = process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
   ? createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
@@ -81,6 +81,53 @@ export const store = {
     const r = await query("assets", q => q.select("*").eq("owner_id", ownerId).order("created_at", { ascending: false }).limit(100));
     if (r?.error) throw r.error;
     return r?.data ?? memory.assets.filter(a => a.owner_id === ownerId);
+  },
+  async uploadAsset({ ownerId, projectId = null, name, kind, contentType, buffer }) {
+    const id = randomUUID();
+    const storagePath = `${ownerId}/${id}/${name}`;
+    const row = { id, owner_id: ownerId, project_id: projectId, name, kind, storage_path: storagePath,
+      version: 1, visibility: "private", metadata: { contentType, size: buffer.length }, created_at: new Date().toISOString() };
+    if (supabase) {
+      const upload = await supabase.storage.from("ai-mod-factory-assets").upload(storagePath, buffer, { contentType, upsert: false });
+      if (upload.error) throw upload.error;
+      const saved = await supabase.from("assets").insert(row).select().single();
+      if (saved.error) {
+        await supabase.storage.from("ai-mod-factory-assets").remove([storagePath]);
+        throw saved.error;
+      }
+      return saved.data;
+    }
+    memory.assets.unshift(row);
+    memory.assetContents.set(id, { buffer: Buffer.from(buffer), contentType });
+    return row;
+  },
+  async downloadAsset(id, ownerId) {
+    const r = await query("assets", q => q.select("*").eq("id", id).eq("owner_id", ownerId).maybeSingle());
+    if (r?.error) throw r.error;
+    const asset = r?.data ?? memory.assets.find(a => a.id === id && a.owner_id === ownerId);
+    if (!asset) return null;
+    if (supabase) {
+      const downloaded = await supabase.storage.from("ai-mod-factory-assets").download(asset.storage_path);
+      if (downloaded.error) throw downloaded.error;
+      return { asset, buffer: Buffer.from(await downloaded.data.arrayBuffer()), contentType: asset.metadata?.contentType || "application/octet-stream" };
+    }
+    const stored = memory.assetContents.get(id);
+    return stored ? { asset, buffer: Buffer.from(stored.buffer), contentType: stored.contentType } : null;
+  },
+  async deleteAsset(id, ownerId) {
+    const r = await query("assets", q => q.select("*").eq("id", id).eq("owner_id", ownerId).maybeSingle());
+    if (r?.error) throw r.error;
+    const asset = r?.data ?? memory.assets.find(a => a.id === id && a.owner_id === ownerId);
+    if (!asset) return false;
+    if (supabase) {
+      const removed = await supabase.storage.from("ai-mod-factory-assets").remove([asset.storage_path]);
+      if (removed.error) throw removed.error;
+      const deleted = await supabase.from("assets").delete().eq("id", id).eq("owner_id", ownerId);
+      if (deleted.error) throw deleted.error;
+    }
+    memory.assets = memory.assets.filter(a => a.id !== id || a.owner_id !== ownerId);
+    memory.assetContents.delete(id);
+    return true;
   },
   async createDiscordLinkCode(userId, codeHash, expiresAt) {
     const row = { user_id: userId, code_hash: codeHash, expires_at: expiresAt, used_at: null, created_at: new Date().toISOString() };

@@ -51,12 +51,16 @@ export const store = {
     memory.builds.unshift(row); return row;
   },
   async saveProjectFiles(projectId, files) {
-    const rows = files.map(file => ({ project_id: projectId, path: file.path, content: file.content, version: 1 }));
-    if (supabase && rows.length) {
+    if (supabase && files.length) {
+      const existing = await supabase.from("project_files").select("path,version").eq("project_id", projectId).in("path", files.map(file => file.path));
+      if (existing.error) throw existing.error;
+      const versions = new Map((existing.data || []).map(file => [file.path, file.version || 1]));
+      const rows = files.map(file => ({ project_id: projectId, path: file.path, content: file.content, version: (versions.get(file.path) || 0) + 1 }));
       const r = await supabase.from("project_files").upsert(rows, { onConflict: "project_id,path" }).select();
       if (r.error) throw r.error;
       return r.data;
     }
+    const rows = files.map(file => ({ project_id: projectId, path: file.path, content: file.content, version: 1 }));
     for (const row of rows) {
       const i = memory.files.findIndex(x => x.project_id === projectId && x.path === row.path);
       if (i >= 0) memory.files[i] = { ...row, version: memory.files[i].version + 1 };

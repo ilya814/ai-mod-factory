@@ -89,6 +89,24 @@ apiRouter.get("/projects/:id/export", async (req, res, next) => {
     next(e);
   }
 });
+apiRouter.post("/projects/:id/duplicate", async (req, res, next) => {
+  try {
+    const source = await store.getProject(req.params.id, req.user.id);
+    if (!source) return res.status(404).json({ error: "Project not found." });
+    const copy = await store.createProject({
+      ownerId: req.user.id,
+      name: `${source.name} (copy)`.slice(0, 80),
+      platform: source.platform,
+      description: source.description || "",
+      minecraftVersion: source.minecraftVersion || "latest",
+      loader: source.loader,
+      settings: source.settings || {}
+    });
+    const files = await store.listProjectFiles(source.id);
+    if (files.length) await store.saveProjectFiles(copy.id, files.map(({ path, content }) => ({ path, content })));
+    res.status(201).json({ project: copy, copiedFiles: files.length });
+  } catch (e) { next(e); }
+});
 apiRouter.get("/projects/:id", async (req, res, next) => {
   try {
     const project = await store.getProject(req.params.id, req.user.id);

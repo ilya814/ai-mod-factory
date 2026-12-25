@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: ai-mod-factory
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: BUILD_RUNNER_ENABLED
+        value: "false"

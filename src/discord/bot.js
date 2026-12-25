@@ -43,7 +43,8 @@ client.on(Events.InteractionCreate, async interaction => {
       if (!r.ok) return interaction.editReply(data.error || "AI-opdracht mislukt.");
       const changed = data.generatedFiles?.length || 0;
       const warnings = Array.isArray(data.warnings) && data.warnings.length ? "\nWaarschuwingen: " + data.warnings.slice(0, 3).join("; ") : "";
-      const reply = `**${data.status || "done"}** — ${data.summary || data.message || "Opdracht verwerkt."}\nGewijzigde bestanden: ${changed}.${warnings}\nCode is gegenereerd, maar nog niet gebouwd of gameplay-getest.`;\n      return interaction.editReply(reply.slice(0, 1900));
+      const reply = `**${data.status || "done"}** — ${data.summary || data.message || "Opdracht verwerkt."}\nGewijzigde bestanden: ${changed}.${warnings}\nCode is gegenereerd, maar nog niet gebouwd of gameplay-getest.`;
+      return interaction.editReply(reply.slice(0, 1900));
     }
     if (interaction.commandName === "create") {
       const name = interaction.options.getString("name", true);

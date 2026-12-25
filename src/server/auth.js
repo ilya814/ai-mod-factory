@@ -5,7 +5,7 @@ const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPAB
 
 export function getPublicAuthConfig() {
   if (!supabaseUrl || !publishableKey) return { enabled: false };
-  return { enabled: true, url: supabaseUrl, publishableKey };
+  return { enabled: true, databaseReady: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY), url: supabaseUrl, publishableKey };
 }
 
 export async function requireAuth(req, res, next) {

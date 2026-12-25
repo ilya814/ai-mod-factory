@@ -1,4 +1,4 @@
-import { Router } from "express";
+import express, { Router } from "express";
 import { createHash, randomInt } from "node:crypto";
 import { z } from "zod";
 import { orchestrator } from "../core/orchestrator.js";
@@ -129,10 +129,53 @@ apiRouter.post("/projects/:id/builds", async (req, res, next) => {
     res.status(result.status === "validation_failed" ? 422 : 202).json(result);
   } catch (e) { next(e); }
 });
+apiRouter.post("/assets/upload", express.raw({ type: "application/octet-stream", limit: "6mb" }), async (req, res, next) => {
+  try {
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) return res.status(400).json({ error: "Upload body is empty." });
+    const kind = z.enum(["texture", "model", "animation", "sound", "particles", "gui", "icon", "other"]).parse(req.get("x-asset-kind"));
+    let originalName;
+    try { originalName = decodeURIComponent(req.get("x-asset-name") || ""); } catch { return res.status(400).json({ error: "Invalid asset filename." }); }
+    const safeName = originalName.split(/[\\/]/).pop().replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120);
+    const extension = safeName.toLowerCase().split(".").pop();
+    const mimeTypes = {
+      png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp",
+      json: "application/json", mcmeta: "application/json", gltf: "model/gltf+json",
+      glb: "model/gltf-binary", obj: "text/plain", mtl: "text/plain",
+      ogg: "audio/ogg", wav: "audio/wav", mp3: "audio/mpeg", txt: "text/plain"
+    };
+    if (!safeName || safeName.startsWith(".") || !mimeTypes[extension]) {
+      return res.status(400).json({ error: "Unsupported asset file type. Use PNG/JPG/WebP, JSON, GLTF/GLB/OBJ, OGG/WAV/MP3 or TXT." });
+    }
+    const projectId = req.get("x-project-id") || null;
+    if (projectId && !(await store.getProject(projectId, req.user.id))) return res.status(404).json({ error: "Project not found." });
+    const asset = await store.uploadAsset({
+      ownerId: req.user.id, projectId, name: safeName, kind,
+      contentType: mimeTypes[extension], buffer: req.body
+    });
+    res.status(201).json({ asset });
+  } catch (e) { next(e); }
+});
+apiRouter.get("/assets/:id/download", async (req, res, next) => {
+  try {
+    const downloaded = await store.downloadAsset(req.params.id, req.user.id);
+    if (!downloaded) return res.status(404).json({ error: "Asset not found." });
+    res.setHeader("Content-Type", downloaded.contentType);
+    res.setHeader("Content-Disposition", `attachment; filename="${downloaded.asset.name.replace(/["\\\\]/g, "_")}"`);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.send(downloaded.buffer);
+  } catch (e) { next(e); }
+});
+apiRouter.delete("/assets/:id", async (req, res, next) => {
+  try {
+    const deleted = await store.deleteAsset(req.params.id, req.user.id);
+    if (!deleted) return res.status(404).json({ error: "Asset not found." });
+    res.status(204).end();
+  } catch (e) { next(e); }
+});
 apiRouter.get("/assets", async (req, res, next) => {
   try { res.json({ assets: await store.listAssets(req.user.id) }); } catch (e) { next(e); }
 });
 apiRouter.use((err, _req, res, _next) => {
-  const status = err.name === "ZodError" ? 400 : 500;
-  res.status(status).json({ error: status === 400 ? "Invalid request" : "Internal server error", details: status === 400 ? err.issues : undefined });
+  const status = err.name === "ZodError" ? 400 : err.type === "entity.too.large" ? 413 : 500;
+  res.status(status).json({ error: status === 400 ? "Invalid request" : status === 413 ? "Upload exceeds the 6 MB limit" : "Internal server error", details: status === 400 ? err.issues : undefined });
 });

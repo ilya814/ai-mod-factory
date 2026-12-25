@@ -44,7 +44,11 @@ export const orchestrator = {
       const w = workers.find(x => x.id === id);
       return { worker: w.name, status: "assigned", permissions: scopes[id] };
     });
+    const provider = (process.env.AI_PROVIDER || "openai-compatible").trim().toLowerCase();
     const base = (process.env.AI_BASE_URL || "").replace(/\/$/, "");
+    if (provider !== "openai-compatible") {
+      return { status: "unsupported_ai_provider", message: "Deze AI-provider wordt niet ondersteund. Gebruik openai-compatible.", projectId: project.id, plan, generatedFiles: [], safety: "Er is geen code uitgevoerd." };
+    }
     if (!process.env.AI_API_KEY || !process.env.AI_MODEL || !base) {
       return { status: "needs_ai_provider", message: "Workerplanning voltooid. Configureer AI_BASE_URL, AI_API_KEY en AI_MODEL om echte generatie te activeren.", projectId: project.id, plan, generatedFiles: [], safety: "Er is geen code uitgevoerd." };
     }

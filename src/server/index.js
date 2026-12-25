@@ -11,7 +11,7 @@ const app = express();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 app.disable("x-powered-by");
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(cors({ origin: process.env.APP_URL ? [process.env.APP_URL] : true }));
+app.use(cors({ origin: process.env.APP_URL ? [process.env.APP_URL] : false }));
 app.use(express.json({ limit: "2mb" }));
 app.use(morgan("tiny"));
 app.use("/api", apiRouter);

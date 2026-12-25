@@ -44,6 +44,7 @@ export const store = {
   async createBuild(projectId, platform, details = {}) {
     const row = { id: nanoid(12), project_id: projectId, platform, status: details.status || "queued",
       tests: details.tests || [], validation_report: details.validationReport || null,
+      artifact_path: details.artifactPath || null, runner_job_id: details.runnerJobId || null,
       logs: details.logs || ["Build request received."], created_at: new Date().toISOString() };
     const r = await query("builds", q => q.insert(row).select().single());
     if (r?.error) throw r.error;

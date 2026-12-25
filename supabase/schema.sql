@@ -91,3 +91,5 @@ create index if not exists project_files_project_idx on public.project_files(pro
 
 alter table public.builds add column if not exists validation_report jsonb;
 create index if not exists builds_status_created_idx on public.builds(status, created_at desc);
+
+alter table public.builds add column if not exists runner_job_id text;

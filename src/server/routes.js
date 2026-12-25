@@ -1,0 +1,74 @@
+import { Router } from "express";
+import { z } from "zod";
+import { orchestrator } from "../core/orchestrator.js";
+import { store } from "../core/store.js";
+import { validateBedrockProject } from "../engines/bedrock.js";
+import { validateJavaProject } from "../engines/java.js";
+
+export const apiRouter = Router();
+const projectInput = z.object({
+  name: z.string().trim().min(2).max(80),
+  platform: z.enum(["java", "bedrock"]),
+  description: z.string().max(4000).default(""),
+  minecraftVersion: z.string().max(40).default("latest"),
+  loader: z.enum(["forge", "neoforge", "fabric", "bedrock"]).optional(),
+  settings: z.record(z.any()).default({})
+});
+
+apiRouter.get("/health", (_req, res) => res.json({ ok: true, service: "ai-mod-factory", time: new Date().toISOString() }));
+apiRouter.get("/workers", (_req, res) => res.json({ workers: orchestrator.listWorkers() }));
+apiRouter.get("/projects", async (_req, res, next) => {
+  try { res.json({ projects: await store.listProjects() }); } catch (e) { next(e); }
+});
+apiRouter.post("/projects", async (req, res, next) => {
+  try {
+    const input = projectInput.parse(req.body);
+    const project = await store.createProject({ ...input, ownerId: req.header("x-user-id") || "local-demo" });
+    res.status(201).json({ project });
+  } catch (e) { next(e); }
+});
+apiRouter.get("/projects/:id", async (req, res, next) => {
+  try {
+    const project = await store.getProject(req.params.id);
+    if (!project) return res.status(404).json({ error: "Project not found" });
+    res.json({ project });
+  } catch (e) { next(e); }
+});
+apiRouter.delete("/projects/:id", async (req, res, next) => {
+  try { await store.deleteProject(req.params.id); res.status(204).end(); } catch (e) { next(e); }
+});
+apiRouter.post("/projects/:id/validate", async (req, res, next) => {
+  try {
+    const project = await store.getProject(req.params.id);
+    if (!project) return res.status(404).json({ error: "Project not found" });
+    const report = project.platform === "java" ? validateJavaProject(project) : validateBedrockProject(project);
+    res.json({ report });
+  } catch (e) { next(e); }
+});
+apiRouter.post("/projects/:id/ai", async (req, res, next) => {
+  try {
+    const prompt = z.string().min(1).max(12000).parse(req.body?.prompt);
+    const project = await store.getProject(req.params.id);
+    if (!project) return res.status(404).json({ error: "Project not found" });
+    const result = await orchestrator.run({ project, prompt, requestedBy: req.header("x-user-id") || "local-demo" });
+    res.json(result);
+  } catch (e) { next(e); }
+});
+apiRouter.get("/builds", async (_req, res, next) => {
+  try { res.json({ builds: await store.listBuilds() }); } catch (e) { next(e); }
+});
+apiRouter.post("/projects/:id/builds", async (req, res, next) => {
+  try {
+    const project = await store.getProject(req.params.id);
+    if (!project) return res.status(404).json({ error: "Project not found" });
+    const build = await store.createBuild(project.id, project.platform);
+    res.status(202).json({ build, message: "Build request recorded. A sandbox runner is required to execute generated code." });
+  } catch (e) { next(e); }
+});
+apiRouter.get("/assets", async (_req, res, next) => {
+  try { res.json({ assets: await store.listAssets() }); } catch (e) { next(e); }
+});
+apiRouter.use((err, _req, res, _next) => {
+  const status = err.name === "ZodError" ? 400 : 500;
+  res.status(status).json({ error: status === 400 ? "Invalid request" : "Internal server error", details: status === 400 ? err.issues : undefined });
+});

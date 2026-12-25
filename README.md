@@ -11,7 +11,7 @@ This repository contains the first integrated platform foundation:
 - Java project validation for Forge, NeoForge and Fabric, including Gradle files, loader metadata and the separate main-mod dependency.
 - Bedrock pack validation for JSON, manifests, UUIDs, module versions and script entry paths.
 - Validation-first build history with persisted reports, issue details and explicit `not_run` test states.
-- Project file versions and strict relative-path validation.
+- Project file versions, strict relative-path validation, automatic pre-edit/AI snapshots, backup history and restore points.
 - Private Asset Library uploads/downloads/deletion through Supabase Storage, with per-user bucket policies and a 6 MiB standard-upload cap.
 - Java/Bedrock source ZIP downloads and validated Bedrock `.mcpack` / `.mcaddon` packaging.
 - Discord slash-command bot using the same API, with one-time eight-digit account linking so linked users share website projects and build history.

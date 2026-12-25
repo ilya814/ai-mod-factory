@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const state = { view: "dashboard", projects: [], builds: [], workers: [], lang: "nl" };
+const state = { view: "dashboard", projects: [], builds: [], workers: [], lang: "nl" };\nconst AUTH_STORAGE_KEY = "ai-mod-factory-session";\nlet authConfig = null;\nlet authMode = "login";\nlet session = null;\ntry { session = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || "null"); } catch { session = null; }
 const translations = {
  nl:{dashboard:"Dashboard",projects:"My Projects",create:"Create Project",creator:"AI Mod Creator",assets:"Asset Library",builds:"Build & Testing",fixes:"Bug Fixes",library:"Mod Library",welcome:"Welkom bij AI Mod Factory",welcomeText:"Maak Minecraft Java-mods en Bedrock-add-ons met één gecoördineerde AI-workflow.",newProject:"Nieuw project",projectsTotal:"Projecten",buildsTotal:"Builds",workers:"AI-specialisten",recent:"Recente projecten",quick:"Snelle acties",createTitle:"Nieuw project maken",name:"Projectnaam",platform:"Platform",version:"Minecraft-versie",loader:"Mod loader",description:"Beschrijving",createButton:"Project aanmaken",noProjects:"Nog geen projecten. Maak je eerste project om te beginnen.",run:"Openen",creatorTitle:"AI Mod Creator",prompt:"Beschrijf wat je wilt maken…",send:"Plan met AI-workers",assetsTitle:"Asset Library",buildsTitle:"Build & Testing",fixesTitle:"Bug Fixes",libraryTitle:"Mod Library",workersTitle:"AI Worker Team",noBuilds:"Er zijn nog geen builds geregistreerd.",note:"Build uitvoeren vereist een geïsoleerde runner. Gameplaytests worden alleen als geslaagd getoond wanneer ze echt zijn uitgevoerd."},
  en:{dashboard:"Dashboard",projects:"My Projects",create:"Create Project",creator:"AI Mod Creator",assets:"Asset Library",builds:"Build & Testing",fixes:"Bug Fixes",library:"Mod Library",welcome:"Welcome to AI Mod Factory",welcomeText:"Create Minecraft Java mods and Bedrock add-ons with one coordinated AI workflow.",newProject:"New project",projectsTotal:"Projects",buildsTotal:"Builds",workers:"AI specialists",recent:"Recent projects",quick:"Quick actions",createTitle:"Create project",name:"Project name",platform:"Platform",version:"Minecraft version",loader:"Mod loader",description:"Description",createButton:"Create project",noProjects:"No projects yet. Create your first project to get started.",run:"Open",creatorTitle:"AI Mod Creator",prompt:"Describe what you want to create…",send:"Plan with AI workers",assetsTitle:"Asset Library",buildsTitle:"Build & Testing",fixesTitle:"Bug Fixes",libraryTitle:"Mod Library",workersTitle:"AI Worker Team",noBuilds:"No builds have been recorded yet.",note:"Build execution requires an isolated runner. Gameplay tests are only marked passed when actually executed."},
@@ -8,12 +8,48 @@ const translations = {
 };
 const t = key => translations[state.lang][key] || key;
 async function api(path, options={}) {
- const r = await fetch("/api"+path,{headers:{"content-type":"application/json",...(options.headers||{})},...options});
+ const headers = {"content-type":"application/json",...(options.headers||{})};
+ if (session?.access_token) headers.authorization = "Bearer " + session.access_token;
+ const r = await fetch("/api"+path,{...options,headers});
  if(!r.ok) { const e=await r.json().catch(()=>({})); throw new Error(e.error||r.statusText); }
  return r.status===204?null:r.json();
 }
+function saveSession(data) {
+ session = data?.access_token ? { access_token:data.access_token, refresh_token:data.refresh_token, expires_at:data.expires_at || Math.floor(Date.now()/1000)+(data.expires_in||3600), user:data.user } : null;
+ if (session) localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
+ else localStorage.removeItem(AUTH_STORAGE_KEY);
+}
+function showAuth(message="") {
+ document.body.classList.add("auth-required");
+ page("Account", `<div class="auth-wrap"><div class="auth-card"><div class="brand-mark">MF</div><div class="eyebrow">AI MOD FACTORY ACCOUNT</div><h2>${authMode==="login"?"Welkom terug":"Account aanmaken"}</h2><p class="muted">${authMode==="login"?"Log in om je projecten en builds te openen.":"Maak een account om je projecten veilig op te slaan."}</p><form id="auth-form"><div class="field"><label>E-mailadres</label><input name="email" type="email" autocomplete="email" required maxlength="254"></div><div class="field"><label>Wachtwoord</label><input name="password" type="password" autocomplete="${authMode==="login"?"current-password":"new-password"}" minlength="8" required></div><button class="button" type="submit">${authMode==="login"?"Inloggen":"Account aanmaken"}</button></form><p id="auth-message" class="muted">${escapeHtml(message || (authConfig?.enabled?"":"Supabase Auth is nog niet geconfigureerd. Stel SUPABASE_URL en SUPABASE_PUBLISHABLE_KEY in."))}</p><button class="link-button" id="auth-toggle">${authMode==="login"?"Nog geen account? Registreren":"Al een account? Inloggen"}</button></div></div>`);
+}
+async function submitAuth(event) {
+ event.preventDefault();
+ if (!authConfig?.enabled) return showAuth("Supabase Auth is nog niet geconfigureerd op de server.");
+ const form = new FormData(event.currentTarget);
+ const endpoint = authMode==="login" ? "/auth/v1/token?grant_type=password" : "/auth/v1/signup";
+ const response = await fetch(authConfig.url.replace(/\\/$/,"")+endpoint,{method:"POST",headers:{"content-type":"application/json",apikey:authConfig.publishableKey},body:JSON.stringify({email:form.get("email"),password:form.get("password")})});
+ const data = await response.json().catch(()=>({}));
+ if (!response.ok) return showAuth(data.msg || data.message || data.error_description || data.error || "Authenticatie mislukt.");
+ if (data.access_token) {
+   saveSession(data);
+   document.body.classList.remove("auth-required");
+   await refresh();
+   go("dashboard");
+ } else {
+   authMode="login";
+   showAuth("Account aangemaakt. Controleer je e-mail om je adres te bevestigen en log daarna in.");
+ }
+}
+async function refreshSessionIfNeeded() {
+ if (!session?.refresh_token || session.expires_at > Math.floor(Date.now()/1000)+60) return;
+ const response = await fetch(authConfig.url.replace(/\\/$/,"")+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{"content-type":"application/json",apikey:authConfig.publishableKey},body:JSON.stringify({refresh_token:session.refresh_token})});
+ const data = await response.json().catch(()=>({}));
+ if (!response.ok || !data.access_token) { saveSession(null); return; }
+ saveSession(data);
+}
 function toast(message){const el=$("#toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600);}
-async function refresh(){try{const [p,b,w]=await Promise.all([api("/projects"),api("/builds"),api("/workers")]);state.projects=p.projects||[];state.builds=b.builds||[];state.workers=w.workers||[];$("#api-status").textContent="connected";}catch(e){$("#api-status").textContent="offline";}}
+async function refresh(){try{const [p,b,w]=await Promise.all([api("/projects"),api("/builds"),api("/workers")]);state.projects=p.projects||[];state.builds=b.builds||[];state.workers=w.workers||[];$("#api-status").textContent="connected";}catch(e){$("#api-status").textContent="offline";if(e.message.toLowerCase().includes("session")||e.message.toLowerCase().includes("authentication")){saveSession(null);showAuth(e.message);}}}
 function page(title,body){$("#page-title").textContent=title;$("#view").innerHTML=body;}
 function projectCards(){return state.projects.length?'<div class="project-grid">'+state.projects.map(p=>`<article class="project-card" data-open="${escapeHtml(p.id)}"><div class="row"><span class="tag">${escapeHtml(p.platform.toUpperCase())}</span><span class="muted">${escapeHtml(p.minecraftVersion||"latest")}</span></div><h3>${escapeHtml(p.name)}</h3><p class="muted">${escapeHtml(p.description||"No description")}</p><div class="row"><small class="muted">${escapeHtml(p.loader||p.platform)}</small></div><div class="row"><button class="button secondary" data-build="${escapeHtml(p.id)}">Validate / Build</button><a class="button secondary" data-export href="/api/projects/${encodeURIComponent(p.id)}/export?format=${p.platform==="bedrock"?"pack":"source"}">Export</a></div></article>`).join("")+'</div>':`<div class="empty">${t("noProjects")}</div>`;}
 function dashboard(){page(t("dashboard"),`<div class="hero"><div class="eyebrow">YOUR MINECRAFT CREATION WORKSPACE</div><h2>${t("welcome")}</h2><p>${t("welcomeText")}</p><button class="button" data-go="create">＋ ${t("newProject")}</button></div><div class="stats"><div class="stat"><span>${t("projectsTotal")}</span><strong>${state.projects.length}</strong></div><div class="stat"><span>${t("buildsTotal")}</span><strong>${state.builds.length}</strong></div><div class="stat"><span>${t("workers")}</span><strong>${state.workers.length}</strong></div><div class="stat"><span>Platforms</span><strong>02</strong></div></div><div class="grid-two"><div><div class="section-head"><h3>${t("recent")}</h3><button class="button secondary" data-go="projects">View all</button></div>${projectCards()}</div><div class="panel"><h3>${t("quick")}</h3><div class="list-row"><span>✧ AI Mod Creator</span><button class="button secondary" data-go="creator">Open</button></div><div class="list-row"><span>＋ New project</span><button class="button secondary" data-go="create">Create</button></div><div class="list-row"><span>⌁ Build monitor</span><button class="button secondary" data-go="builds">View</button></div><div class="section-head"><h3>${t("workersTitle")}</h3></div>${state.workers.slice(0,4).map(w=>`<div class="worker"><div class="worker-icon">✧</div><div><b>${w.name}</b><div class="muted">${w.capabilities.join(" · ")}</div></div></div>`).join("")}</div></div>`);}
@@ -36,4 +72,15 @@ function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":
 $("#navigation").addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b)go(b.dataset.view);});
 $("#view").addEventListener("click",async e=>{const g=e.target.closest("[data-go]");if(g)go(g.dataset.go);const b=e.target.closest("[data-build]");if(b){e.preventDefault();e.stopPropagation();try{const result=await api(`/projects/${b.dataset.build}/builds`,{method:"POST"});await refresh();toast(result.message||"Validation completed");go("builds");}catch(err){toast(err.message);}return;}const p=e.target.closest("[data-open]");if(p&&!e.target.closest("[data-export]"))toast("Project "+p.dataset.open+" selected");});
 $("#language").addEventListener("change",e=>{state.lang=e.target.value;document.querySelectorAll("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));go(state.view);});
-await refresh();go("dashboard");
+$("#view").addEventListener("submit",e=>{if(e.target.id==="auth-form")submitAuth(e).catch(err=>showAuth(err.message));});
+$("#view").addEventListener("click",e=>{if(e.target.closest("#auth-toggle")){authMode=authMode==="login"?"signup":"login";showAuth();}});
+$("#sign-out")?.addEventListener("click",()=>{saveSession(null);state.projects=[];state.builds=[];state.workers=[];authMode="login";showAuth("Je bent uitgelogd.");});
+async function initialize() {
+ try { authConfig=await fetch("/api/auth/config").then(r=>r.json()); } catch { authConfig={enabled:false}; }
+ if(authConfig.enabled){await refreshSessionIfNeeded();if(!session?.access_token){showAuth();return;}}
+ await refresh();
+ if(authConfig.enabled&&!session?.access_token){showAuth();return;}
+ document.body.classList.remove("auth-required");
+ go("dashboard");
+}
+await initialize();

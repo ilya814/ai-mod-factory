@@ -12,6 +12,7 @@ This repository contains the first integrated platform foundation:
 - Bedrock pack validation for JSON, manifests, UUIDs, module versions and script entry paths.
 - Validation-first build history with persisted reports, issue details and explicit `not_run` test states.
 - Project file versions and strict relative-path validation.
+- Java/Bedrock source ZIP downloads and validated Bedrock `.mcpack` / `.mcaddon` packaging.
 - Discord slash-command bot using the same API.
 - Supabase schema for accounts, projects, builds, assets, activity and permissions.
 - Render deployment blueprint and GitHub Actions checks.

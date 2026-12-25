@@ -1,0 +1,27 @@
+{
+  "name": "ai-mod-factory",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI-powered Minecraft Java mod and Bedrock add-on factory",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server/index.js",
+    "dev": "node --watch src/server/index.js",
+    "discord": "node src/discord/bot.js",
+    "discord:register": "node src/discord/register-commands.js",
+    "check": "node --check src/server/index.js && node --check src/core/orchestrator.js && node --check src/discord/bot.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "cors": "^2.8.5",
+    "discord.js": "^14.19.3",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "morgan": "^1.10.0",
+    "nanoid": "^5.1.0",
+    "zod": "^3.24.2"
+  }
+}

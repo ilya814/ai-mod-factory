@@ -12,10 +12,10 @@ async function query(table, action) {
   return action(supabase.from(table));
 }
 export const store = {
-  async listProjects() {
-    const r = await query("projects", q => q.select("*").order("created_at", { ascending: false }));
+  async listProjects(ownerId) {
+    const r = await query("projects", q => q.select("*").eq("owner_id", ownerId).order("created_at", { ascending: false }));
     if (r?.error) throw r.error;
-    return r?.data?.map(normalizeProject) ?? memory.projects;
+    return r?.data?.map(normalizeProject) ?? memory.projects.filter(p => p.owner_id === ownerId || p.ownerId === ownerId);
   },
   async createProject(input) {
     const row = { id: nanoid(12), owner_id: input.ownerId, name: input.name, platform: input.platform,
@@ -26,20 +26,23 @@ export const store = {
     if (r?.data) return normalizeProject(r.data);
     const local = normalizeProject(row); memory.projects.unshift(local); return local;
   },
-  async getProject(id) {
-    const r = await query("projects", q => q.select("*").eq("id", id).maybeSingle());
+  async getProject(id, ownerId) {
+    const r = await query("projects", q => q.select("*").eq("id", id).eq("owner_id", ownerId).maybeSingle());
     if (r?.error) throw r.error;
-    return (r?.data ? normalizeProject(r.data) : memory.projects.find(p => p.id === id)) ?? null;
+    return (r?.data ? normalizeProject(r.data) : memory.projects.find(p => p.id === id && (p.owner_id === ownerId || p.ownerId === ownerId))) ?? null;
   },
-  async deleteProject(id) {
-    const r = await query("projects", q => q.delete().eq("id", id));
+  async deleteProject(id, ownerId) {
+    const r = await query("projects", q => q.delete().eq("id", id).eq("owner_id", ownerId));
     if (r?.error) throw r.error;
-    memory.projects = memory.projects.filter(p => p.id !== id);
+    memory.projects = memory.projects.filter(p => !(p.id === id && (p.owner_id === ownerId || p.ownerId === ownerId)));
   },
-  async listBuilds() {
-    const r = await query("builds", q => q.select("*").order("created_at", { ascending: false }).limit(100));
+  async listBuilds(ownerId) {
+    const projects = await this.listProjects(ownerId);
+    const ids = projects.map(p => p.id);
+    if (!ids.length) return [];
+    const r = await query("builds", q => q.select("*").in("project_id", ids).order("created_at", { ascending: false }).limit(100));
     if (r?.error) throw r.error;
-    return r?.data ?? memory.builds;
+    return r?.data ?? memory.builds.filter(b => ids.includes(b.project_id));
   },
   async createBuild(projectId, platform, details = {}) {
     const row = { id: nanoid(12), project_id: projectId, platform, status: details.status || "queued",
@@ -74,9 +77,9 @@ export const store = {
     if (r?.error) throw r.error;
     return r?.data ?? memory.files.filter(x => x.project_id === projectId);
   },
-  async listAssets() {
-    const r = await query("assets", q => q.select("*").order("created_at", { ascending: false }).limit(100));
+  async listAssets(ownerId) {
+    const r = await query("assets", q => q.select("*").eq("owner_id", ownerId).order("created_at", { ascending: false }).limit(100));
     if (r?.error) throw r.error;
-    return r?.data ?? memory.assets;
+    return r?.data ?? memory.assets.filter(a => a.owner_id === ownerId);
   }
 };

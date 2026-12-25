@@ -37,6 +37,16 @@ client.on(Events.InteractionCreate, async interaction => {
       return interaction.editReply(r.ok ? data.workers.map(w => `• **${w.name}** — ${w.capabilities.join(", ")}`).join("
 ") : (data.error || "Account niet gekoppeld."));
     }
+    if (interaction.commandName === "ask") {
+      const projectId = interaction.options.getString("project_id", true);
+      const prompt = interaction.options.getString("prompt", true);
+      const r = await fetch(`${api}/api/projects/${encodeURIComponent(projectId)}/ai`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ prompt }) });
+      const data = await r.json();
+      if (!r.ok) return interaction.editReply(data.error || "AI-opdracht mislukt.");
+      const changed = data.generatedFiles?.length || 0;
+      const warnings = Array.isArray(data.warnings) && data.warnings.length ? "\\nWaarschuwingen: " + data.warnings.slice(0, 3).join("; ") : "";
+      return interaction.editReply(`**${data.status || "done"}** — ${data.summary || data.message || "Opdracht verwerkt."}\\nGewijzigde bestanden: ${changed}.${warnings}\\nCode is gegenereerd, maar nog niet gebouwd of gameplay-getest.`);
+    }
     if (interaction.commandName === "create") {
       const name = interaction.options.getString("name", true);
       const platform = interaction.options.getString("platform", true);

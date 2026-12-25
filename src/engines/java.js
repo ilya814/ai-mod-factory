@@ -16,7 +16,10 @@ export function validateJavaProject(project = {}, files = []) {
     : "src/main/resources/fabric.mod.json";
   if (paths.size && !paths.has(metadata)) add(issues, "error", "LOADER_METADATA_MISSING", "Required loader metadata file is missing.", metadata);
   if (!paths.size) add(issues, "warning", "PROJECT_FILES_EMPTY", "No source files have been generated yet.");
-  const mainMod = project.settings?.mainMod;
+  const configuredCoordinates = process.env.JAVA_MAIN_MOD_COORDINATES?.trim();
+  const mainMod = project.settings?.mainMod?.coordinates
+    ? project.settings.mainMod
+    : configuredCoordinates ? { coordinates: configuredCoordinates } : null;
   if (!mainMod?.coordinates) add(issues, "warning", "MAIN_MOD_UNCONFIGURED", "The separately maintained main mod dependency is not configured; add its Maven coordinates and API before compiling add-ons.");
   else if (!/^[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[A-Za-z0-9_.+-]+$/.test(mainMod.coordinates)) add(issues, "error", "MAIN_MOD_COORDINATES_INVALID", "Main mod coordinates must use group:artifact:version.");
   for (const [path, value] of content) {

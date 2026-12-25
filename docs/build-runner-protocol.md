@@ -15,6 +15,7 @@ The API sends `POST /v1/builds` with a bearer token and JSON body:
 - `project`: id, name, platform (`java` or `bedrock`), minecraftVersion, loader, settings
 - `files`: relative project paths and UTF-8 contents
 - `validation`: static validation report
+- `resourceHints.maxParallelBuilds`: requested concurrency hint from `MAX_PARALLEL_BUILDS`; the runner must enforce the actual global limit itself
 
 Requests are limited to 20 MiB of source. The API timeout is configurable with `BUILD_TIMEOUT_MS` and capped at 30 minutes.
 

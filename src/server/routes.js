@@ -1,4 +1,5 @@
-import { Router } from "express";\nimport { createHash, randomInt } from "node:crypto";
+import { Router } from "express";
+import { createHash, randomInt from "node:crypto";
 import { z } from "zod";
 import { orchestrator } from "../core/orchestrator.js";
 import { store } from "../core/store.js";
@@ -23,7 +24,7 @@ apiRouter.get("/health", (_req, res) => res.json({ ok: true, service: "ai-mod-fa
 apiRouter.get("/auth/config", (_req, res) => res.json(getPublicAuthConfig()));
 apiRouter.post("/discord/link", requireDiscordBot, async (req, res, next) => {
   try {
-    const code = z.string().regex(/^\\d{8}$/).parse(req.body?.code);
+    const code = z.string().regex(/^\d{8}$/).parse(req.body?.code);
     const existing = await store.getDiscordAccount(req.discordId);
     if (existing) return res.status(409).json({ error: "This Discord account is already linked. Contact support to change the link." });
     const codeHash = createHash("sha256").update(code).digest("hex");

@@ -66,3 +66,16 @@ test("remote runner refuses plain HTTP in production", async () => {
     }), /HTTPS/i);
   });
 });
+
+test("remote runner rejects oversized responses before parsing JSON", async () => {
+  await withRunnerEnv(async () => {
+    globalThis.fetch = async () => ({
+      ok: true,
+      headers: { get: () => String(10 * 1024 * 1024 + 1) },
+      text: async () => { throw new Error("The oversized body should not be read."); }
+    });
+    await assert.rejects(() => executeRemoteBuild({
+      project: { id: "p1", name: "Example", platform: "java" }, files: [], validation: {}
+    }), /10 MiB/i);
+  });
+});

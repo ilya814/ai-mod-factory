@@ -1,4 +1,4 @@
-const MAX_SOURCE_BYTES = 20 * 1024 * 1024;
+const MAX_SOURCE_BYTES = 20 * 1024 * 1024;\nconst MAX_RUNNER_RESPONSE_BYTES = 10 * 1024 * 1024;\nimport { isSafeProjectPath } from "../core/project-path.js";
 const ALLOWED_TEST_STATES = new Set(["passed", "failed", "not_run", "skipped"]);
 
 function runnerConfig() {
@@ -41,7 +41,12 @@ export async function executeRemoteBuild({ project, files, validation }) {
     signal: AbortSignal.timeout(timeout)
   });
   if (!response.ok) throw new Error(`Build runner returned HTTP ${response.status}.`);
-  const result = await response.json();
+  const declaredBytes = Number(response.headers?.get?.("content-length") || 0);
+  if (declaredBytes > MAX_RUNNER_RESPONSE_BYTES) throw new Error("Build runner response exceeds the 10 MiB limit.");
+  const responseText = await response.text();
+  if (Buffer.byteLength(responseText, "utf8") > MAX_RUNNER_RESPONSE_BYTES) throw new Error("Build runner response exceeds the 10 MiB limit.");
+  let result;
+  try { result = JSON.parse(responseText); } catch { throw new Error("Build runner returned invalid JSON."); }
   if (result?.protocolVersion !== 1 || !["succeeded", "failed"].includes(result.status)) {
     throw new Error("Build runner returned an invalid protocol response.");
   }
@@ -50,7 +55,7 @@ export async function executeRemoteBuild({ project, files, validation }) {
     throw new Error("Build runner returned invalid logs or test results.");
   }
   if (result.artifactPath !== undefined &&
-      (typeof result.artifactPath !== "string" || result.artifactPath.length > 500 || result.artifactPath.startsWith("/") || result.artifactPath.split("/").includes(".."))) {
+      (typeof result.artifactPath !== "string" || result.artifactPath.length > 500 || !isSafeProjectPath(result.artifactPath))) {
     throw new Error("Build runner returned an unsafe artifact path.");
   }
   return {

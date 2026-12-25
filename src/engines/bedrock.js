@@ -22,7 +22,7 @@ export function validateBedrockProject(project = {}, files = []) {
         if (!uuid(parsed.header?.uuid)) add(issues, "error", "MANIFEST_HEADER_UUID", "Manifest header needs a valid UUID.", path);
         if (!Array.isArray(parsed.header?.version) || parsed.header.version.length !== 3 || parsed.header.version.some(n => !Number.isInteger(n) || n < 0)) add(issues, "error", "MANIFEST_HEADER_VERSION", "Manifest header version must be [major, minor, patch].", path);
         if (!Array.isArray(parsed.modules) || parsed.modules.length === 0) add(issues, "error", "MANIFEST_MODULES", "Manifest must declare at least one module.", path);
-        for (const [i, module] of (parsed.modules || []).entries()) {
+        for (const [i, module] of (Array.isArray(parsed.modules) ? parsed.modules : []).entries()) {
           if (!uuid(module.uuid)) add(issues, "error", "MANIFEST_MODULE_UUID", `Module ${i + 1} needs a valid UUID.`, path);
           if (!Array.isArray(module.version) || module.version.length !== 3) add(issues, "error", "MANIFEST_MODULE_VERSION", `Module ${i + 1} needs a three-part version.`, path);
           if (module.type === "script" && !module.entry) add(issues, "warning", "SCRIPT_ENTRY_MISSING", "Script module should declare an entry file.", path);

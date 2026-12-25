@@ -4,6 +4,7 @@ import { orchestrator } from "../core/orchestrator.js";
 import { store } from "../core/store.js";
 import { validateBedrockProject } from "../engines/bedrock.js";
 import { validateJavaProject } from "../engines/java.js";
+import { requestBuild } from "../engines/build-manager.js";
 
 export const apiRouter = Router();
 const projectInput = z.object({
@@ -58,7 +59,8 @@ apiRouter.post("/projects/:id/validate", async (req, res, next) => {
   try {
     const project = await store.getProject(req.params.id);
     if (!project) return res.status(404).json({ error: "Project not found" });
-    const report = project.platform === "java" ? validateJavaProject(project) : validateBedrockProject(project);
+    const files = await store.listProjectFiles(project.id);
+    const report = project.platform === "java" ? validateJavaProject(project, files) : validateBedrockProject(project, files);
     res.json({ report });
   } catch (e) { next(e); }
 });
@@ -79,8 +81,9 @@ apiRouter.post("/projects/:id/builds", async (req, res, next) => {
   try {
     const project = await store.getProject(req.params.id);
     if (!project) return res.status(404).json({ error: "Project not found" });
-    const build = await store.createBuild(project.id, project.platform);
-    res.status(202).json({ build, message: "Build request recorded. A sandbox runner is required to execute generated code." });
+    const files = await store.listProjectFiles(project.id);
+    const result = await requestBuild(project, files);
+    res.status(result.status === "validation_failed" ? 422 : 202).json(result);
   } catch (e) { next(e); }
 });
 apiRouter.get("/assets", async (_req, res, next) => {

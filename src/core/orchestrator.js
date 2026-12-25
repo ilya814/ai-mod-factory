@@ -12,45 +12,62 @@ const workers = [
 ].map(([id, name, capabilities]) => ({ id, name, capabilities }));
 
 const scopes = {
-  architect: ["project:read", "plan:write"],
-  developer: ["project:read", "code:write"],
+  architect: ["project:read", "plan:write"], developer: ["project:read", "code:write"],
   "bedrock-developer": ["project:read", "code:write", "pack:validate"],
-  designer: ["asset:generate", "asset:read"],
-  "recipe-designer": ["project:read", "recipe:write"],
-  builder: ["build:request", "logs:read"],
-  tester: ["test:run", "logs:read"],
-  "bug-hunter": ["logs:read", "project:read"],
-  fixer: ["backup:create", "code:write", "test:run"],
+  designer: ["asset:generate", "asset:read"], "recipe-designer": ["project:read", "recipe:write"],
+  builder: ["build:request", "logs:read"], tester: ["test:run", "logs:read"],
+  "bug-hunter": ["logs:read", "project:read"], fixer: ["backup:create", "code:write", "test:run"],
   reviewer: ["project:read", "security:review"]
 };
 
+function selectWorkers(project, prompt) {
+  const lower = prompt.toLowerCase();
+  const selected = project.platform === "bedrock"
+    ? ["architect", "bedrock-developer", "tester", "reviewer"]
+    : ["architect", "developer", "tester", "reviewer"];
+  if (/texture|model|animation|sound|gui/.test(lower)) selected.push("designer");
+  if (/recipe|crafting|loot/.test(lower)) selected.push("recipe-designer");
+  if (/bug|crash|error|fix/.test(lower)) selected.push("bug-hunter", "fixer");
+  return [...new Set(selected)];
+}
+function parseJson(content) {
+  const clean = content.replace(/^\s*```(?:json)?/i, "").replace(/```\s*$/, "").trim();
+  return JSON.parse(clean);
+}
 export const orchestrator = {
   listWorkers: () => workers.map(w => ({ ...w, permissions: scopes[w.id] })),
   async run({ project, prompt }) {
-    const lower = prompt.toLowerCase();
-    const selected = project.platform === "bedrock"
-      ? ["architect", "bedrock-developer", "tester", "reviewer"]
-      : ["architect", "developer", "tester", "reviewer"];
-    if (/texture|model|animation|sound|gui/.test(lower)) selected.push("designer");
-    if (/recipe|crafting|loot/.test(lower)) selected.push("recipe-designer");
-    if (/bug|crash|error|fix/.test(lower)) selected.push("bug-hunter", "fixer");
+    const selected = selectWorkers(project, prompt);
     const plan = selected.map(id => {
       const w = workers.find(x => x.id === id);
-      return { worker: w.name, status: "planned", permissions: scopes[id] };
+      return { worker: w.name, status: "assigned", permissions: scopes[id] };
     });
-    if (!process.env.AI_API_KEY) {
-      return {
-        status: "needs_ai_provider",
-        message: "De workerplanning is uitgevoerd, maar er is nog geen AI-provider geconfigureerd. Voeg AI_PROVIDER, AI_API_KEY en AI_MODEL toe om echte codegeneratie te activeren.",
-        projectId: project.id, plan,
-        generatedFiles: [],
-        safety: "Geen code uitgevoerd of gewijzigd."
-      };
+    const base = (process.env.AI_BASE_URL || "").replace(/\/$/, "");
+    if (!process.env.AI_API_KEY || !process.env.AI_MODEL || !base) {
+      return { status: "needs_ai_provider", message: "Workerplanning voltooid. Configureer AI_BASE_URL, AI_API_KEY en AI_MODEL om echte generatie te activeren.", projectId: project.id, plan, generatedFiles: [], safety: "Er is geen code uitgevoerd." };
     }
-    return {
-      status: "provider_adapter_required",
-      message: "AI-credentials zijn aanwezig, maar een provideradapter moet expliciet worden geconfigureerd voordat codegeneratie wordt geactiveerd.",
-      projectId: project.id, plan, generatedFiles: []
-    };
+    const system = [
+      "You are the coordinated AI Mod Factory specialist team. Produce a safe, minimal, complete implementation for the requested Minecraft project.",
+      "Return ONLY valid JSON with keys summary, files, warnings. files is an array of {path, content}. Never include secrets, executable shell scripts, binaries, or paths outside the project. Do not claim tests were run.",
+      "For Java use the selected loader and exact Minecraft version. If a separate main-mod dependency is needed but not configured, report it in warnings and use a clearly marked integration placeholder; never recreate that main mod.",
+      "For Bedrock generate valid pack JSON and JavaScript/TypeScript appropriate to the target API. Avoid unsupported API guesses; flag uncertain version-specific APIs.",
+      "Workers assigned: " + selected.map(id => workers.find(w => w.id === id).name).join(", "),
+      "Project: " + JSON.stringify({ name: project.name, platform: project.platform, loader: project.loader, minecraftVersion: project.minecraftVersion, settings: project.settings || {} })
+    ].join("\n");
+    const response = await fetch(base + "/chat/completions", {
+      method: "POST",
+      headers: { "authorization": "Bearer " + process.env.AI_API_KEY, "content-type": "application/json" },
+      body: JSON.stringify({ model: process.env.AI_MODEL, temperature: 0.2, messages: [{ role: "system", content: system }, { role: "user", content: prompt }] }),
+      signal: AbortSignal.timeout(120000)
+    });
+    if (!response.ok) throw new Error("AI provider returned HTTP " + response.status);
+    const payload = await response.json();
+    const content = payload.choices?.[0]?.message?.content;
+    if (typeof content !== "string") throw new Error("AI provider returned no text content.");
+    const result = parseJson(content);
+    if (!Array.isArray(result.files)) throw new Error("AI response did not contain a files array.");
+    const safeFiles = result.files.filter(f => f && typeof f.path === "string" && typeof f.content === "string" &&
+      !f.path.startsWith("/") && !f.path.split("/").includes("..") && f.path.length < 240 && f.content.length < 500000);
+    return { status: "generated", projectId: project.id, plan, summary: String(result.summary || ""), generatedFiles: safeFiles, warnings: result.warnings || [], safety: "Code generated but not executed. Build and gameplay tests have not run." };
   }
 };

@@ -27,6 +27,16 @@ apiRouter.post("/projects", async (req, res, next) => {
     res.status(201).json({ project });
   } catch (e) { next(e); }
 });
+apiRouter.put("/projects/:id/files", async (req, res, next) => {
+  try {
+    const project = await store.getProject(req.params.id);
+    if (!project) return res.status(404).json({ error: "Project not found" });
+    const files = z.array(z.object({ path: z.string().min(1).max(240), content: z.string().max(500000) })).max(100).parse(req.body?.files);
+    if (files.some(f => f.path.startsWith("/") || f.path.split("/").includes(".."))) return res.status(400).json({ error: "Invalid file path" });
+    const saved = await store.saveProjectFiles(project.id, files);
+    res.json({ saved: saved.length });
+  } catch (e) { next(e); }
+});
 apiRouter.get("/projects/:id/files", async (req, res, next) => {
   try {
     const project = await store.getProject(req.params.id);

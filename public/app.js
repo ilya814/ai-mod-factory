@@ -84,7 +84,8 @@ $("#sign-out")?.addEventListener("click",async()=>{if(session?.access_token&&aut
 async function initialize() {
  const signOutButton=$("#sign-out"); if(signOutButton) signOutButton.hidden=!session;
  try { authConfig=await fetch("/api/auth/config").then(r=>r.json()); } catch { authConfig={enabled:false}; }
- if(authConfig.enabled&&!authConfig.databaseReady){showAuth("Supabase Auth is connected, but the server-only SUPABASE_SERVICE_ROLE_KEY is missing. Persistent project storage is not ready.");return;}\n if(authConfig.enabled){await refreshSessionIfNeeded();if(!session?.access_token){showAuth();return;}}
+ if(authConfig.enabled&&!authConfig.databaseReady){showAuth("Supabase Auth is connected, but the server-only SUPABASE_SERVICE_ROLE_KEY is missing. Persistent project storage is not ready.");return;}
+ if(authConfig.enabled){await refreshSessionIfNeeded();if(!session?.access_token){showAuth();return;}}
  await refresh();
  if(document.body.classList.contains("auth-required")) return;
  if(authConfig.enabled&&!session?.access_token){showAuth();return;}

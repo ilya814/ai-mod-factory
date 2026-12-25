@@ -61,7 +61,9 @@ apiRouter.put("/projects/:id/files", async (req, res, next) => {
     if (!project) return res.status(404).json({ error: "Project not found" });
     const files = z.array(z.object({ path: z.string().min(1).max(240), content: z.string().max(500000) })).max(100).parse(req.body?.files);
     if (files.some(f => !isSafeProjectPath(f.path))) return res.status(400).json({ error: "Invalid file path" });
-    const existingFiles = await store.listProjectFiles(project.id);\n    if (existingFiles.length) await store.createProjectBackup(project.id, req.user.id, "Automatic backup before file edit");\n    const saved = await store.saveProjectFiles(project.id, files);
+    const existingFiles = await store.listProjectFiles(project.id);
+    if (existingFiles.length) await store.createProjectBackup(project.id, req.user.id, "Automatic backup before file edit");
+    const saved = await store.saveProjectFiles(project.id, files);
     res.json({ saved: saved.length });
   } catch (e) { next(e); }
 });
@@ -138,7 +140,10 @@ apiRouter.post("/projects/:id/ai", async (req, res, next) => {
     if (!project) return res.status(404).json({ error: "Project not found" });
     const projectFiles = await store.listProjectFiles(project.id);
     const result = await orchestrator.run({ project, prompt, requestedBy: req.user.id, files: projectFiles });
-    if (result.generatedFiles?.length) {\n      if (projectFiles.length) await store.createProjectBackup(project.id, req.user.id, "Automatic backup before AI-generated changes");\n      await store.saveProjectFiles(project.id, result.generatedFiles);\n    }
+    if (result.generatedFiles?.length) {
+      if (projectFiles.length) await store.createProjectBackup(project.id, req.user.id, "Automatic backup before AI-generated changes");
+      await store.saveProjectFiles(project.id, result.generatedFiles);
+    }
     res.json(result);
   } catch (e) { next(e); }
 });

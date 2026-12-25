@@ -89,7 +89,8 @@ apiRouter.post("/projects/:id/ai", async (req, res, next) => {
     const prompt = z.string().min(1).max(12000).parse(req.body?.prompt);
     const project = await store.getProject(req.params.id, req.user.id);
     if (!project) return res.status(404).json({ error: "Project not found" });
-    const result = await orchestrator.run({ project, prompt, requestedBy: req.user.id });
+    const projectFiles = await store.listProjectFiles(project.id);
+    const result = await orchestrator.run({ project, prompt, requestedBy: req.user.id, files: projectFiles });
     if (result.generatedFiles?.length) await store.saveProjectFiles(project.id, result.generatedFiles);
     res.json(result);
   } catch (e) { next(e); }

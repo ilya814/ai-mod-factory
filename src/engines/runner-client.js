@@ -1,4 +1,7 @@
-const MAX_SOURCE_BYTES = 20 * 1024 * 1024;\nconst MAX_RUNNER_RESPONSE_BYTES = 10 * 1024 * 1024;\nimport { isSafeProjectPath } from "../core/project-path.js";
+import { isSafeProjectPath } from "../core/project-path.js";
+
+const MAX_SOURCE_BYTES = 20 * 1024 * 1024;
+const MAX_RUNNER_RESPONSE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TEST_STATES = new Set(["passed", "failed", "not_run", "skipped"]);
 
 function runnerConfig() {

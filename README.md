@@ -8,13 +8,15 @@ This repository contains the first integrated platform foundation:
 - Responsive Dutch/English/French/German dashboard.
 - Node.js API with project, worker, build and health endpoints.
 - Shared worker orchestration with least-privilege task scopes.
-- Java project validation/build adapter (Gradle) and Bedrock pack validation/export adapter.
-- Build history and logs persisted through Supabase when configured; local development fallback otherwise.
+- Java project validation for Forge, NeoForge and Fabric, including Gradle files, loader metadata and the separate main-mod dependency.
+- Bedrock pack validation for JSON, manifests, UUIDs, module versions and script entry paths.
+- Validation-first build history with persisted reports, issue details and explicit `not_run` test states.
+- Project file versions and strict relative-path validation.
 - Discord slash-command bot using the same API.
 - Supabase schema for accounts, projects, builds, assets, activity and permissions.
 - Render deployment blueprint and GitHub Actions checks.
 
-**Important:** this is a working foundation, not a claim that every advanced feature is production-ready. Minecraft gameplay tests require real supported game/server runtimes. The engine reports unavailable tests as not-run, never as passed. AI generation requires an AI provider to be configured. Java mods that use your separate main mod must declare its coordinates/API; this repository does not recreate that main mod.
+**Important:** this is a working foundation, not a claim that every advanced feature is production-ready. The current build endpoint performs static project validation and stores a build report. It deliberately blocks compilation until a disposable isolated build runner is implemented; it does not run Gradle, TypeScript or generated code inside the web API. Minecraft gameplay tests require real supported game/server runtimes. The engine reports unavailable tests as not-run, never as passed. AI generation requires an AI provider to be configured. Java mods that use your separate main mod must declare its coordinates/API; this repository does not recreate that main mod.
 
 ## Run locally
 1. Install Node.js 20+.
@@ -29,7 +31,7 @@ This repository contains the first integrated platform foundation:
 - Discord: create an application/bot, invite it with `bot` and `applications.commands` scopes, then configure the bot variables. Register commands with `npm run discord:register`.
 
 ## Security notes
-Never commit secrets. The first scaffold does not yet include end-user authentication, full project-level authorization, production RLS policies, or isolated build execution. Treat it as a development preview: do not expose private user data or enable public project creation on a production deployment until Supabase Auth/JWT verification, ownership checks and restrictive RLS policies are completed. The service-role key must remain server-only. Build execution is disabled unless an isolated runner is configured. Do not expose a Docker socket or execute untrusted generated code in the API process. Production builds must run in disposable containers with CPU, memory, disk, time and network limits.
+Never commit secrets. The first scaffold does not yet include end-user authentication, full project-level authorization, production RLS policies, or isolated build execution. Treat it as a development preview: do not expose private user data or enable public project creation on a production deployment until Supabase Auth/JWT verification, ownership checks and restrictive RLS policies are completed. The service-role key must remain server-only. Build execution is currently not implemented: setting `BUILD_RUNNER_ENABLED` does not activate a runner. Do not expose a Docker socket or execute untrusted generated code in the API process. Production builds must run in disposable containers with CPU, memory, disk, time and network limits.
 
 ## Project structure
 - `src/server`: HTTP API and middleware

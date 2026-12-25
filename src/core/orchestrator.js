@@ -1,3 +1,5 @@
+import { isSafeProjectPath } from "./project-path.js";
+
 const workers = [
   ["architect", "Architect", ["architecture", "plan", "structure"]],
   ["developer", "Developer", ["java", "code", "logic"]],
@@ -67,7 +69,7 @@ export const orchestrator = {
     const result = parseJson(content);
     if (!Array.isArray(result.files)) throw new Error("AI response did not contain a files array.");
     const safeFiles = result.files.filter(f => f && typeof f.path === "string" && typeof f.content === "string" &&
-      !f.path.startsWith("/") && !f.path.split("/").includes("..") && f.path.length < 240 && f.content.length < 500000);
+      isSafeProjectPath(f.path) && f.content.length < 500000);
     return { status: "generated", projectId: project.id, plan, summary: String(result.summary || ""), generatedFiles: safeFiles, warnings: result.warnings || [], safety: "Code generated but not executed. Build and gameplay tests have not run." };
   }
 };

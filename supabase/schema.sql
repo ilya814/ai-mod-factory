@@ -202,3 +202,46 @@ create policy discord_accounts_select_own on public.discord_accounts
   for select to authenticated using (user_id = (select auth.uid()));
 -- Link codes are intentionally inaccessible through the public Data API.
 -- The server uses its service-role key and stores only SHA-256 hashes of one-time codes.
+
+-- Private per-user asset storage. The API uploads with the server-only service role.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'ai-mod-factory-assets',
+  'ai-mod-factory-assets',
+  false,
+  6291456,
+  array['image/png','image/jpeg','image/webp','image/tiff','application/json','application/octet-stream','model/gltf+json','model/gltf-binary','audio/ogg','audio/wav','audio/mpeg','text/plain']
+)
+on conflict (id) do update set
+  name = excluded.name,
+  public = false,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists ai_mod_factory_assets_select_own on storage.objects;
+create policy ai_mod_factory_assets_select_own on storage.objects
+  for select to authenticated using (
+    bucket_id = 'ai-mod-factory-assets'
+    and (storage.foldername(name))[1] = (select auth.uid()::text)
+  );
+drop policy if exists ai_mod_factory_assets_insert_own on storage.objects;
+create policy ai_mod_factory_assets_insert_own on storage.objects
+  for insert to authenticated with check (
+    bucket_id = 'ai-mod-factory-assets'
+    and (storage.foldername(name))[1] = (select auth.uid()::text)
+  );
+drop policy if exists ai_mod_factory_assets_update_own on storage.objects;
+create policy ai_mod_factory_assets_update_own on storage.objects
+  for update to authenticated using (
+    bucket_id = 'ai-mod-factory-assets'
+    and (storage.foldername(name))[1] = (select auth.uid()::text)
+  ) with check (
+    bucket_id = 'ai-mod-factory-assets'
+    and (storage.foldername(name))[1] = (select auth.uid()::text)
+  );
+drop policy if exists ai_mod_factory_assets_delete_own on storage.objects;
+create policy ai_mod_factory_assets_delete_own on storage.objects
+  for delete to authenticated using (
+    bucket_id = 'ai-mod-factory-assets'
+    and (storage.foldername(name))[1] = (select auth.uid()::text)
+  );

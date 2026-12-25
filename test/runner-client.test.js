@@ -32,8 +32,8 @@ test("remote runner accepts only a valid protocol response and preserves test st
           artifactPath: "artifacts/build.jar",
           logs: ["Gradle build completed."],
           tests: [{ name: "Gradle compile", status: "passed" }, { name: "Minecraft gameplay", status: "not_run", reason: "No game runtime" }]})
-        })
       };
+
     };
     const result = await executeRemoteBuild({
       project: { id: "p1", name: "Example", platform: "java", minecraftVersion: "1.21.1", loader: "fabric" },

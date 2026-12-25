@@ -12,6 +12,7 @@ This repository contains the first integrated platform foundation:
 - Bedrock pack validation for JSON, manifests, UUIDs, module versions and script entry paths.
 - Validation-first build history with persisted reports, issue details and explicit `not_run` test states.
 - Project file versions and strict relative-path validation.
+- Private Asset Library uploads/downloads/deletion through Supabase Storage, with per-user bucket policies and a 6 MiB standard-upload cap.
 - Java/Bedrock source ZIP downloads and validated Bedrock `.mcpack` / `.mcaddon` packaging.
 - Discord slash-command bot using the same API, with one-time eight-digit account linking so linked users share website projects and build history.
 - Supabase Auth email/password sign-in and sign-up screen, server-side JWT verification, owner-scoped project/build/asset access, and owner-based RLS policy definitions.
@@ -28,7 +29,7 @@ This repository contains the first integrated platform foundation:
 
 ## Deploy
 - Render: create a Web Service from this repository; the included `render.yaml` describes the service.
-- Supabase: run `supabase/schema.sql` in the SQL editor, then configure the environment variables.
+- Supabase: run `supabase/schema.sql` in the SQL editor, then configure the environment variables. The schema creates the private `ai-mod-factory-assets` bucket and owner-only Storage policies.
 - Discord: create an application/bot, invite it with `bot` and `applications.commands` scopes, configure `DISCORD_TOKEN`, `DISCORD_CLIENT_ID` and the same random `DISCORD_API_TOKEN` on the API and bot services. Register commands with `npm run discord:register`. In the website Settings page generate an eight-digit link code, then run `/link code:<code>` in Discord.
 
 ## Security notes

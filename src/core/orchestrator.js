@@ -38,7 +38,7 @@ function parseJson(content) {
 }
 export const orchestrator = {
   listWorkers: () => workers.map(w => ({ ...w, permissions: scopes[w.id] })),
-  async run({ project, prompt }) {
+  async run({ project, prompt, files = [] }) {
     const selected = selectWorkers(project, prompt);
     const plan = selected.map(id => {
       const w = workers.find(x => x.id === id);
@@ -54,7 +54,8 @@ export const orchestrator = {
       "For Java use the selected loader and exact Minecraft version. If a separate main-mod dependency is needed but not configured, report it in warnings and use a clearly marked integration placeholder; never recreate that main mod.",
       "For Bedrock generate valid pack JSON and JavaScript/TypeScript appropriate to the target API. Avoid unsupported API guesses; flag uncertain version-specific APIs.",
       "Workers assigned: " + selected.map(id => workers.find(w => w.id === id).name).join(", "),
-      "Project: " + JSON.stringify({ name: project.name, platform: project.platform, loader: project.loader, minecraftVersion: project.minecraftVersion, settings: project.settings || {} })
+      "Project: " + JSON.stringify({ name: project.name, platform: project.platform, loader: project.loader, minecraftVersion: project.minecraftVersion, settings: project.settings || {} }),
+      "Existing project files (reference only; return complete replacement contents for changed files): " + JSON.stringify(files.slice(0, 40).map(f => ({ path: f.path, content: String(f.content || "").slice(0, 8000) })))
     ].join("\n");
     const response = await fetch(base + "/chat/completions", {
       method: "POST",
@@ -63,13 +64,29 @@ export const orchestrator = {
       signal: AbortSignal.timeout(120000)
     });
     if (!response.ok) throw new Error("AI provider returned HTTP " + response.status);
-    const payload = await response.json();
+    const responseText = await response.text();
+    if (Buffer.byteLength(responseText) > 25 * 1024 * 1024) throw new Error("AI provider response exceeds the 25 MiB safety limit.");
+    let payload;
+    try { payload = JSON.parse(responseText); } catch { throw new Error("AI provider returned invalid JSON."); }
     const content = payload.choices?.[0]?.message?.content;
     if (typeof content !== "string") throw new Error("AI provider returned no text content.");
     const result = parseJson(content);
     if (!Array.isArray(result.files)) throw new Error("AI response did not contain a files array.");
-    const safeFiles = result.files.filter(f => f && typeof f.path === "string" && typeof f.content === "string" &&
-      isSafeProjectPath(f.path) && f.content.length < 500000);
-    return { status: "generated", projectId: project.id, plan, summary: String(result.summary || ""), generatedFiles: safeFiles, warnings: result.warnings || [], safety: "Code generated but not executed. Build and gameplay tests have not run." };
+    if (result.files.length > 100) throw new Error("AI response contains more than 100 files; split the request into smaller changes.");
+    const safeFiles = [];
+    const seenPaths = new Set();
+    let totalBytes = 0;
+    for (const file of result.files) {
+      if (!file || typeof file.path !== "string" || typeof file.content !== "string" || !isSafeProjectPath(file.path)) throw new Error("AI response contains an invalid or unsafe project file.");
+      if (seenPaths.has(file.path)) throw new Error("AI response contains a duplicate file path: " + file.path);
+      const bytes = Buffer.byteLength(file.content, "utf8");
+      if (bytes > 500000) throw new Error("Generated file exceeds the 500 KB per-file limit: " + file.path);
+      totalBytes += bytes;
+      if (totalBytes > 20 * 1024 * 1024) throw new Error("Generated source exceeds the 20 MiB project change limit.");
+      seenPaths.add(file.path);
+      safeFiles.push({ path: file.path, content: file.content });
+    }
+    const warnings = Array.isArray(result.warnings) ? result.warnings.filter(w => typeof w === "string").slice(0, 100).map(w => w.slice(0, 1000)) : [];
+    return { status: "generated", projectId: project.id, plan, summary: String(result.summary || "").slice(0, 4000), generatedFiles: safeFiles, warnings, safety: "Code generated but not executed. Build and gameplay tests have not run." };
   }
 };

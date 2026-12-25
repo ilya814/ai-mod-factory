@@ -41,8 +41,10 @@ export const store = {
     if (r?.error) throw r.error;
     return r?.data ?? memory.builds;
   },
-  async createBuild(projectId, platform) {
-    const row = { id: nanoid(12), project_id: projectId, platform, status: "queued", tests: [], logs: ["Build request received.", "Execution is disabled until a sandbox runner is configured."], created_at: new Date().toISOString() };
+  async createBuild(projectId, platform, details = {}) {
+    const row = { id: nanoid(12), project_id: projectId, platform, status: details.status || "queued",
+      tests: details.tests || [], validation_report: details.validationReport || null,
+      logs: details.logs || ["Build request received."], created_at: new Date().toISOString() };
     const r = await query("builds", q => q.insert(row).select().single());
     if (r?.error) throw r.error;
     if (r?.data) return r.data;

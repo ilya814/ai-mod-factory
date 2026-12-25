@@ -110,71 +110,71 @@ create policy profiles_update_own on public.profiles
 
 drop policy if exists projects_select_owner on public.projects;
 create policy projects_select_owner on public.projects
-  for select to authenticated using (owner_id = (select auth.uid()::text));
+  for select to authenticated using (owner_id = (select auth.uid())::text);
 drop policy if exists projects_insert_owner on public.projects;
 create policy projects_insert_owner on public.projects
-  for insert to authenticated with check (owner_id = (select auth.uid()::text));
+  for insert to authenticated with check (owner_id = (select auth.uid())::text);
 drop policy if exists projects_update_owner on public.projects;
 create policy projects_update_owner on public.projects
-  for update to authenticated using (owner_id = (select auth.uid()::text))
-  with check (owner_id = (select auth.uid()::text));
+  for update to authenticated using (owner_id = (select auth.uid())::text)
+  with check (owner_id = (select auth.uid())::text);
 drop policy if exists projects_delete_owner on public.projects;
 create policy projects_delete_owner on public.projects
-  for delete to authenticated using (owner_id = (select auth.uid()::text));
+  for delete to authenticated using (owner_id = (select auth.uid())::text);
 
 drop policy if exists project_members_select_self on public.project_members;
 create policy project_members_select_self on public.project_members
-  for select to authenticated using (user_id = (select auth.uid()::text));
+  for select to authenticated using (user_id = (select auth.uid())::text);
 
 drop policy if exists project_files_select_owner on public.project_files;
 create policy project_files_select_owner on public.project_files
   for select to authenticated using (exists (
-    select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid()::text)
+    select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid())::text
   ));
 drop policy if exists project_files_insert_owner on public.project_files;
 create policy project_files_insert_owner on public.project_files
   for insert to authenticated with check (exists (
-    select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid()::text)
+    select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid())::text
   ));
 drop policy if exists project_files_update_owner on public.project_files;
 create policy project_files_update_owner on public.project_files
   for update to authenticated using (exists (
-    select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid()::text)
+    select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid())::text
   )) with check (exists (
-    select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid()::text)
+    select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid())::text
   ));
 drop policy if exists project_files_delete_owner on public.project_files;
 create policy project_files_delete_owner on public.project_files
   for delete to authenticated using (exists (
-    select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid()::text)
+    select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid())::text
   ));
 
 drop policy if exists builds_select_project_owner on public.builds;
 create policy builds_select_project_owner on public.builds
   for select to authenticated using (exists (
-    select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid()::text)
+    select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid())::text
   ));
 
 drop policy if exists assets_select_owner on public.assets;
 create policy assets_select_owner on public.assets
-  for select to authenticated using (owner_id = (select auth.uid()::text));
+  for select to authenticated using (owner_id = (select auth.uid())::text);
 drop policy if exists assets_insert_owner on public.assets;
 create policy assets_insert_owner on public.assets
-  for insert to authenticated with check (owner_id = (select auth.uid()::text));
+  for insert to authenticated with check (owner_id = (select auth.uid())::text);
 drop policy if exists assets_update_owner on public.assets;
 create policy assets_update_owner on public.assets
-  for update to authenticated using (owner_id = (select auth.uid()::text))
-  with check (owner_id = (select auth.uid()::text));
+  for update to authenticated using (owner_id = (select auth.uid())::text)
+  with check (owner_id = (select auth.uid())::text);
 drop policy if exists assets_delete_owner on public.assets;
 create policy assets_delete_owner on public.assets
-  for delete to authenticated using (owner_id = (select auth.uid()::text));
+  for delete to authenticated using (owner_id = (select auth.uid())::text);
 
 drop policy if exists activity_log_select_actor on public.activity_log;
 create policy activity_log_select_actor on public.activity_log
-  for select to authenticated using (actor_id = (select auth.uid()::text));
+  for select to authenticated using (actor_id = (select auth.uid())::text);
 drop policy if exists activity_log_insert_actor on public.activity_log;
 create policy activity_log_insert_actor on public.activity_log
-  for insert to authenticated with check (actor_id = (select auth.uid()::text));
+  for insert to authenticated with check (actor_id = (select auth.uid())::text);
 
 -- Discord identities are linked to an authenticated website account using one-time codes.
 create table if not exists public.discord_accounts (
@@ -222,28 +222,28 @@ drop policy if exists ai_mod_factory_assets_select_own on storage.objects;
 create policy ai_mod_factory_assets_select_own on storage.objects
   for select to authenticated using (
     bucket_id = 'ai-mod-factory-assets'
-    and (storage.foldername(name))[1] = (select auth.uid()::text)
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 drop policy if exists ai_mod_factory_assets_insert_own on storage.objects;
 create policy ai_mod_factory_assets_insert_own on storage.objects
   for insert to authenticated with check (
     bucket_id = 'ai-mod-factory-assets'
-    and (storage.foldername(name))[1] = (select auth.uid()::text)
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 drop policy if exists ai_mod_factory_assets_update_own on storage.objects;
 create policy ai_mod_factory_assets_update_own on storage.objects
   for update to authenticated using (
     bucket_id = 'ai-mod-factory-assets'
-    and (storage.foldername(name))[1] = (select auth.uid()::text)
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   ) with check (
     bucket_id = 'ai-mod-factory-assets'
-    and (storage.foldername(name))[1] = (select auth.uid()::text)
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 drop policy if exists ai_mod_factory_assets_delete_own on storage.objects;
 create policy ai_mod_factory_assets_delete_own on storage.objects
   for delete to authenticated using (
     bucket_id = 'ai-mod-factory-assets'
-    and (storage.foldername(name))[1] = (select auth.uid()::text)
+    and (storage.foldername(name))[1] = (select auth.uid())::text
   );
 
 -- Immutable project snapshots support manual backups, AI change safety and restore points.
@@ -261,17 +261,17 @@ alter table public.project_backups enable row level security;
 drop policy if exists project_backups_select_owner on public.project_backups;
 create policy project_backups_select_owner on public.project_backups
   for select to authenticated using (exists (
-    select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid()::text)
+    select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid())::text
   ));
 drop policy if exists project_backups_insert_owner on public.project_backups;
 create policy project_backups_insert_owner on public.project_backups
   for insert to authenticated with check (
-    created_by = (select auth.uid()::text) and exists (
-      select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid()::text)
+    created_by = (select auth.uid())::text and exists (
+      select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid())::text
     )
   );
 drop policy if exists project_backups_delete_owner on public.project_backups;
 create policy project_backups_delete_owner on public.project_backups
   for delete to authenticated using (exists (
-    select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid()::text)
+    select 1 from public.projects p where p.id = project_id and p.owner_id = (select auth.uid())::text
   ));

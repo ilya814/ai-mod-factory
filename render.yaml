@@ -16,9 +16,9 @@ services:
       - key: DISCORD_API_TOKEN
         generateValue: true
       - key: SUPABASE_URL
-        sync: false
+        value: https://vkcrihzrffjyouzabnqn.supabase.co
       - key: SUPABASE_PUBLISHABLE_KEY
-        sync: false
+        value: sb_publishable_Y-CyEVxV3ONz7rzQwVZgWw_mLQermSr
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
       - key: AI_BASE_URL

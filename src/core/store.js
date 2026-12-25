@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { nanoid } from "nanoid";
 
 const memory = { projects: [], builds: [], assets: [] };
+const normalizeProject = p => ({ ...p, ownerId: p.owner_id ?? p.ownerId, minecraftVersion: p.minecraft_version ?? p.minecraftVersion });
 const supabase = process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
   ? createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
   : null;
@@ -14,7 +15,7 @@ export const store = {
   async listProjects() {
     const r = await query("projects", q => q.select("*").order("created_at", { ascending: false }));
     if (r?.error) throw r.error;
-    return r?.data?.map(p => ({ ...p, ownerId: p.owner_id, minecraftVersion: p.minecraft_version })) ?? memory.projects;
+    return r?.data?.map(normalizeProject) ?? memory.projects;
   },
   async createProject(input) {
     const row = { id: nanoid(12), owner_id: input.ownerId, name: input.name, platform: input.platform,
@@ -22,13 +23,13 @@ export const store = {
       settings: input.settings, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
     const r = await query("projects", q => q.insert(row).select().single());
     if (r?.error) throw r.error;
-    if (r?.data) return r.data;
-    memory.projects.unshift(row); return row;
+    if (r?.data) return normalizeProject(r.data);
+    const local = normalizeProject(row); memory.projects.unshift(local); return local;
   },
   async getProject(id) {
     const r = await query("projects", q => q.select("*").eq("id", id).maybeSingle());
     if (r?.error) throw r.error;
-    return r?.data ?? memory.projects.find(p => p.id === id) ?? null;
+    return (r?.data ? normalizeProject(r.data) : memory.projects.find(p => p.id === id)) ?? null;
   },
   async deleteProject(id) {
     const r = await query("projects", q => q.delete().eq("id", id));

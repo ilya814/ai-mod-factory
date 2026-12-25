@@ -27,11 +27,11 @@ test("remote runner accepts only a valid protocol response and preserves test st
       assert.equal(options.headers.authorization, "Bearer test-token");
       return {
         ok: true,
-        json: async () => ({
+        text: async () => JSON.stringify({
           protocolVersion: 1, status: "succeeded", jobId: "job-123",
           artifactPath: "artifacts/build.jar",
           logs: ["Gradle build completed."],
-          tests: [{ name: "Gradle compile", status: "passed" }, { name: "Minecraft gameplay", status: "not_run", reason: "No game runtime" }]
+          tests: [{ name: "Gradle compile", status: "passed" }, { name: "Minecraft gameplay", status: "not_run", reason: "No game runtime" }]})
         })
       };
     };
@@ -50,7 +50,7 @@ test("remote runner rejects unsafe artifact paths", async () => {
   await withRunnerEnv(async () => {
     globalThis.fetch = async () => ({
       ok: true,
-      json: async () => ({ protocolVersion: 1, status: "succeeded", logs: [], tests: [], artifactPath: "../secret.jar" })
+      text: async () => JSON.stringify({ protocolVersion: 1, status: "succeeded", logs: [], tests: [], artifactPath: "../secret.jar" })
     });
     await assert.rejects(() => executeRemoteBuild({
       project: { id: "p1", name: "Example", platform: "java" }, files: [], validation: {}

@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { nanoid } from "nanoid";
 
-const memory = { projects: [], builds: [], assets: [] };
+const memory = { projects: [], builds: [], assets: [], files: [] };
 const normalizeProject = p => ({ ...p, ownerId: p.owner_id ?? p.ownerId, minecraftVersion: p.minecraft_version ?? p.minecraftVersion });
 const supabase = process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
   ? createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
@@ -47,6 +47,25 @@ export const store = {
     if (r?.error) throw r.error;
     if (r?.data) return r.data;
     memory.builds.unshift(row); return row;
+  },
+  async saveProjectFiles(projectId, files) {
+    const rows = files.map(file => ({ project_id: projectId, path: file.path, content: file.content, version: 1 }));
+    if (supabase && rows.length) {
+      const r = await supabase.from("project_files").upsert(rows, { onConflict: "project_id,path" }).select();
+      if (r.error) throw r.error;
+      return r.data;
+    }
+    for (const row of rows) {
+      const i = memory.files.findIndex(x => x.project_id === projectId && x.path === row.path);
+      if (i >= 0) memory.files[i] = { ...row, version: memory.files[i].version + 1 };
+      else memory.files.push(row);
+    }
+    return rows;
+  },
+  async listProjectFiles(projectId) {
+    const r = await query("project_files", q => q.select("path,content,version,created_at").eq("project_id", projectId).order("path"));
+    if (r?.error) throw r.error;
+    return r?.data ?? memory.files.filter(x => x.project_id === projectId);
   },
   async listAssets() {
     const r = await query("assets", q => q.select("*").order("created_at", { ascending: false }).limit(100));

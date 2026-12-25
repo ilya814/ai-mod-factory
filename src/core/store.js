@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { nanoid } from "nanoid";
 import { randomUUID } from "node:crypto";
 
-const memory = { projects: [], builds: [], assets: [], files: [], assetContents: new Map(), discordLinkCodes: [], discordAccounts: [] };
+const memory = { projects: [], builds: [], assets: [], files: [], assetContents: new Map(), projectBackups: [], discordLinkCodes: [], discordAccounts: [] };
 const normalizeProject = p => ({ ...p, ownerId: p.owner_id ?? p.ownerId, minecraftVersion: p.minecraft_version ?? p.minecraftVersion });
 const supabase = process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
   ? createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
@@ -167,5 +167,58 @@ export const store = {
     if (existing >= 0) memory.discordAccounts[existing] = row;
     else memory.discordAccounts.push(row);
     return row;
+  },
+  async createProjectBackup(projectId, ownerId, reason = "Manual backup") {
+    const files = await this.listProjectFiles(projectId);
+    const row = { id: randomUUID(), project_id: projectId, created_by: ownerId, reason: String(reason).slice(0, 200),
+      snapshot: files.map(file => ({ path: file.path, content: file.content, version: file.version || 1 })),
+      created_at: new Date().toISOString() };
+    const r = await query("project_backups", q => q.insert(row).select("id,project_id,created_by,reason,created_at").single());
+    if (r?.error) throw r.error;
+    if (r?.data) return r.data;
+    memory.projectBackups.unshift(row);
+    return { id: row.id, project_id: row.project_id, created_by: row.created_by, reason: row.reason, created_at: row.created_at };
+  },
+  async listProjectBackups(projectId, ownerId) {
+    const r = await query("project_backups", q => q.select("id,project_id,created_by,reason,created_at")
+      .eq("project_id", projectId).eq("created_by", ownerId).order("created_at", { ascending: false }));
+    if (r?.error) throw r.error;
+    return r?.data ?? memory.projectBackups.filter(b => b.project_id === projectId && b.created_by === ownerId)
+      .map(({ id, project_id, created_by, reason, created_at }) => ({ id, project_id, created_by, reason, created_at }));
+  },
+  async restoreProjectBackup(projectId, backupId, ownerId) {
+    const r = await query("project_backups", q => q.select("*").eq("id", backupId)
+      .eq("project_id", projectId).eq("created_by", ownerId).maybeSingle());
+    if (r?.error) throw r.error;
+    const backup = r?.data ?? memory.projectBackups.find(b => b.id === backupId && b.project_id === projectId && b.created_by === ownerId);
+    if (!backup || !Array.isArray(backup.snapshot)) return null;
+    const current = await this.listProjectFiles(projectId);
+    await this.createProjectBackup(projectId, ownerId, "Automatic backup before restore");
+    const snapshotPaths = new Set(backup.snapshot.map(file => file.path));
+    if (supabase) {
+      const rows = backup.snapshot.map(file => ({
+        project_id: projectId, path: file.path, content: file.content,
+        version: (current.find(existing => existing.path === file.path)?.version || 0) + 1
+      }));
+      if (rows.length) {
+        const saved = await supabase.from("project_files").upsert(rows, { onConflict: "project_id,path" });
+        if (saved.error) throw saved.error;
+      }
+      const removedPaths = current.map(file => file.path).filter(path => !snapshotPaths.has(path));
+      if (removedPaths.length) {
+        const removed = await supabase.from("project_files").delete().eq("project_id", projectId).in("path", removedPaths);
+        if (removed.error) throw removed.error;
+      }
+    } else {
+      memory.files = memory.files.filter(file => file.project_id !== projectId || snapshotPaths.has(file.path));
+      for (const file of backup.snapshot) {
+        const old = current.find(existing => existing.path === file.path);
+        const row = { project_id: projectId, path: file.path, content: file.content, version: (old?.version || 0) + 1 };
+        const index = memory.files.findIndex(existing => existing.project_id === projectId && existing.path === file.path);
+        if (index >= 0) memory.files[index] = row;
+        else memory.files.push(row);
+      }
+    }
+    return { id: backup.id, restoredFiles: backup.snapshot.length };
   }
 };

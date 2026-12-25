@@ -25,8 +25,14 @@ export async function exportProject(project, files, format = "source") {
     const folder = manifestFile.path.includes("/") ? manifestFile.path.slice(0, manifestFile.path.lastIndexOf("/") + 1) : "";
     const manifest = JSON.parse(manifestFile.content);
     const pack = new JSZip();
+    const otherPackFolders = manifests
+      .filter(item => item.path !== manifestFile.path)
+      .map(item => item.path.includes("/") ? item.path.slice(0, item.path.lastIndexOf("/") + 1) : "");
     for (const file of files) {
-      if (folder ? file.path.startsWith(folder) : !file.path.includes("/")) {
+      const inPack = folder
+        ? file.path.startsWith(folder)
+        : !otherPackFolders.some(other => other && file.path.startsWith(other));
+      if (inPack) {
         const relative = folder ? file.path.slice(folder.length) : file.path;
         if (relative) pack.file(relative, file.content);
       }

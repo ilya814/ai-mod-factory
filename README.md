@@ -29,7 +29,7 @@ This repository contains the first integrated platform foundation:
 - Discord: create an application/bot, invite it with `bot` and `applications.commands` scopes, then configure the bot variables. Register commands with `npm run discord:register`.
 
 ## Security notes
-Never commit secrets. Build execution is disabled unless an isolated runner is configured. Do not expose a Docker socket or execute untrusted generated code in the API process. Production builds should run in disposable containers with CPU, memory, disk, time and network limits.
+Never commit secrets. The first scaffold does not yet include end-user authentication, full project-level authorization, production RLS policies, or isolated build execution. Treat it as a development preview: do not expose private user data or enable public project creation on a production deployment until Supabase Auth/JWT verification, ownership checks and restrictive RLS policies are completed. The service-role key must remain server-only. Build execution is disabled unless an isolated runner is configured. Do not expose a Docker socket or execute untrusted generated code in the API process. Production builds must run in disposable containers with CPU, memory, disk, time and network limits.
 
 ## Project structure
 - `src/server`: HTTP API and middleware

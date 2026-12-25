@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { nanoid } from "nanoid";
 
-const memory = { projects: [], builds: [], assets: [], files: [] };
+const memory = { projects: [], builds: [], assets: [], files: [], discordLinkCodes: [], discordAccounts: [] };
 const normalizeProject = p => ({ ...p, ownerId: p.owner_id ?? p.ownerId, minecraftVersion: p.minecraft_version ?? p.minecraftVersion });
 const supabase = process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
   ? createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
@@ -81,5 +81,43 @@ export const store = {
     const r = await query("assets", q => q.select("*").eq("owner_id", ownerId).order("created_at", { ascending: false }).limit(100));
     if (r?.error) throw r.error;
     return r?.data ?? memory.assets.filter(a => a.owner_id === ownerId);
+  },
+  async createDiscordLinkCode(userId, codeHash, expiresAt) {
+    const row = { user_id: userId, code_hash: codeHash, expires_at: expiresAt, used_at: null, created_at: new Date().toISOString() };
+    const r = await query("discord_link_codes", q => q.insert(row).select("id,user_id,expires_at").single());
+    if (r?.error) throw r.error;
+    if (r?.data) return r.data;
+    memory.discordLinkCodes = memory.discordLinkCodes.filter(x => x.user_id !== userId || x.used_at);
+    memory.discordLinkCodes.push({ ...row, id: nanoid(12) });
+    return row;
+  },
+  async consumeDiscordLinkCode(codeHash) {
+    const now = new Date().toISOString();
+    if (supabase) {
+      const r = await supabase.from("discord_link_codes").update({ used_at: now })
+        .eq("code_hash", codeHash).is("used_at", null).gt("expires_at", now)
+        .select("user_id").maybeSingle();
+      if (r.error) throw r.error;
+      return r.data?.user_id ?? null;
+    }
+    const row = memory.discordLinkCodes.find(x => x.code_hash === codeHash && !x.used_at && x.expires_at > now);
+    if (!row) return null;
+    row.used_at = now;
+    return row.user_id;
+  },
+  async getDiscordAccount(discordId) {
+    const r = await query("discord_accounts", q => q.select("discord_id,user_id,linked_at").eq("discord_id", discordId).maybeSingle());
+    if (r?.error) throw r.error;
+    return r?.data ?? memory.discordAccounts.find(x => x.discord_id === discordId) ?? null;
+  },
+  async linkDiscordAccount(discordId, userId) {
+    const row = { discord_id: discordId, user_id: userId, linked_at: new Date().toISOString() };
+    const r = await query("discord_accounts", q => q.upsert(row, { onConflict: "discord_id" }).select().single());
+    if (r?.error) throw r.error;
+    if (r?.data) return r.data;
+    const existing = memory.discordAccounts.findIndex(x => x.discord_id === discordId);
+    if (existing >= 0) memory.discordAccounts[existing] = row;
+    else memory.discordAccounts.push(row);
+    return row;
   }
 };

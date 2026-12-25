@@ -2,7 +2,9 @@ import "dotenv/config";
 import { Client, GatewayIntentBits, Events } from "discord.js";
 const token = process.env.DISCORD_TOKEN;
 if (!token) throw new Error("DISCORD_TOKEN is missing.");
-const api = (process.env.DISCORD_API_BASE_URL || "http://localhost:3000").replace(/\/$/, "");
+const apiHost = process.env.DISCORD_API_HOST;
+const internalApi = apiHost ? `http://${apiHost}:${process.env.DISCORD_API_PORT || "10000"}` : "http://localhost:3000";
+const api = (process.env.DISCORD_API_BASE_URL || internalApi).replace(/\/$/, "");
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
 function botHeaders(interaction) {
@@ -26,12 +28,14 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.commandName === "projects") {
       const r = await fetch(`${api}/api/projects`, { headers });
       const data = await r.json();
-      return interaction.editReply(r.ok ? (data.projects?.length ? data.projects.map(p => `• **${p.name}** (${p.platform}) — \`${p.id}\``).join("\n") : "Nog geen projecten gevonden.") : (data.error || "Account niet gekoppeld."));
+      return interaction.editReply(r.ok ? (data.projects?.length ? data.projects.map(p => `• **${p.name}** (${p.platform}) — \`${p.id}\``).join("
+") : "Nog geen projecten gevonden.") : (data.error || "Account niet gekoppeld."));
     }
     if (interaction.commandName === "workers") {
       const r = await fetch(`${api}/api/workers`, { headers });
       const data = await r.json();
-      return interaction.editReply(r.ok ? data.workers.map(w => `• **${w.name}** — ${w.capabilities.join(", ")}`).join("\n") : (data.error || "Account niet gekoppeld."));
+      return interaction.editReply(r.ok ? data.workers.map(w => `• **${w.name}** — ${w.capabilities.join(", ")}`).join("
+") : (data.error || "Account niet gekoppeld."));
     }
     if (interaction.commandName === "create") {
       const name = interaction.options.getString("name", true);

@@ -37,3 +37,11 @@ test("Bedrock empty project remains a warning, not a main-mod requirement", () =
   assert.equal(result.valid, true);
   assert.ok(!result.issues.some(x => x.code === "MAIN_MOD_UNCONFIGURED"));
 });
+
+test("Bedrock rejects JSON null roots without crashing", () => {
+  const result = validateBedrockProject({ loader: "bedrock", minecraftVersion: "1.21.50" }, [
+    { path: "manifest.json", content: "null" }
+  ]);
+  assert.equal(result.valid, false);
+  assert.ok(result.issues.some(x => x.code === "JSON_ROOT_INVALID"));
+});

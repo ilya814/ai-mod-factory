@@ -23,9 +23,9 @@ apiRouter.get("/health", (_req, res) => res.json({ ok: true, service: "ai-mod-fa
 apiRouter.get("/auth/config", (_req, res) => res.json(getPublicAuthConfig()));
 apiRouter.post("/discord/link", requireDiscordBot, async (req, res, next) => {
   try {
-    const code = z.string().regex(/^\\d{6}$/).parse(req.body?.code);
+    const code = z.string().regex(/^\\d{8}$/).parse(req.body?.code);
     const existing = await store.getDiscordAccount(req.discordId);
-    if (existing) return res.status(existing.user_id === req.body?.userId ? 200 : 409).json({ error: "This Discord account is already linked. Contact support to change the link." });
+    if (existing) return res.status(409).json({ error: "This Discord account is already linked. Contact support to change the link." });
     const codeHash = createHash("sha256").update(code).digest("hex");
     const userId = await store.consumeDiscordLinkCode(codeHash);
     if (!userId) return res.status(400).json({ error: "Link code is invalid, expired or already used. Generate a new code in your account settings." });
@@ -36,11 +36,11 @@ apiRouter.post("/discord/link", requireDiscordBot, async (req, res, next) => {
 apiRouter.use(requireAuth);
 apiRouter.post("/discord/link-code", async (req, res, next) => {
   try {
-    const code = String(randomInt(100000, 1000000));
+    const code = String(randomInt(10000000, 100000000));
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
     const codeHash = createHash("sha256").update(code).digest("hex");
     await store.createDiscordLinkCode(req.user.id, codeHash, expiresAt);
-    res.json({ code, expiresAt, expiresInSeconds: 600 });
+    res.json({ code, expiresAt, expiresInSeconds: 600, codeLength: 8 });
   } catch (e) { next(e); }
 });
 apiRouter.get("/workers", (_req, res) => res.json({ workers: orchestrator.listWorkers() }));

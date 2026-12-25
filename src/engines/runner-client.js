@@ -39,7 +39,10 @@ export async function executeRemoteBuild({ project, files, validation }) {
         settings: project.settings || {}
       },
       files: files.map(({ path, content }) => ({ path, content })),
-      validation
+      validation,
+      resourceHints: {
+        maxParallelBuilds: Math.min(Math.max(Number(process.env.MAX_PARALLEL_BUILDS || 3), 1), 20)
+      }
     }),
     signal: AbortSignal.timeout(timeout)
   });

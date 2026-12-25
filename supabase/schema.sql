@@ -175,3 +175,30 @@ create policy activity_log_select_actor on public.activity_log
 drop policy if exists activity_log_insert_actor on public.activity_log;
 create policy activity_log_insert_actor on public.activity_log
   for insert to authenticated with check (actor_id = (select auth.uid()::text));
+
+-- Discord identities are linked to an authenticated website account using one-time codes.
+create table if not exists public.discord_accounts (
+  discord_id text primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  linked_at timestamptz not null default now()
+);
+create index if not exists discord_accounts_user_idx on public.discord_accounts(user_id);
+
+create table if not exists public.discord_link_codes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  code_hash text not null unique,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists discord_link_codes_user_idx on public.discord_link_codes(user_id, expires_at desc);
+
+alter table public.discord_accounts enable row level security;
+alter table public.discord_link_codes enable row level security;
+
+drop policy if exists discord_accounts_select_own on public.discord_accounts;
+create policy discord_accounts_select_own on public.discord_accounts
+  for select to authenticated using (user_id = (select auth.uid()));
+-- Link codes are intentionally inaccessible through the public Data API.
+-- The server uses its service-role key and stores only SHA-256 hashes of one-time codes.

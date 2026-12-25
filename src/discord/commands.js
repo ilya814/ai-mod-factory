@@ -1,6 +1,6 @@
 export const commands = [
   { name: "factory", description: "Open AI Mod Factory commands", options: [] },
-  { name: "link", description: "Link your website account using a one-time code", options: [{ name: "code", description: "Six-digit code from AI Mod Factory Settings", type: 3, required: true }] },
+  { name: "link", description: "Link your website account using a one-time code", options: [{ name: "code", description: "Eight-digit code from AI Mod Factory Settings", type: 3, required: true }] },
   { name: "projects", description: "List your AI Mod Factory projects", options: [] },
   { name: "create", description: "Create a Minecraft project", options: [
     { name: "name", description: "Project name", type: 3, required: true },

@@ -34,10 +34,10 @@ Configure these values in Vercel Project Settings → Environment Variables. Sel
 | `SUPABASE_PUBLISHABLE_KEY` | Public key used for Supabase Auth. | Supabase → Project Settings → API Keys → Publishable key. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only database/storage key; bypasses RLS. | Supabase → Project Settings → API Keys → Secret keys → service-role secret. Never expose it. |
 | `SUPABASE_ANON_KEY` | Legacy fallback if no publishable key is set. | Supabase → Project Settings → API Keys → legacy anon key, if shown. Normally leave blank. |
-| `AI_PROVIDER` | Provider adapter. Currently only `openai-compatible` is supported. | Set this exact value manually. |
-| `AI_BASE_URL` | OpenAI-compatible API base URL. | Your chosen AI provider's API documentation/dashboard. |
+| `AI_PROVIDER` | AI provider adapter. OpenAI is the default; OpenAI-compatible endpoints are also supported. | Use `openai` or `openai-compatible`. |
+| `AI_BASE_URL` | API base URL. OpenAI defaults to `https://api.openai.com/v1`; compatible providers need their own URL. | Your chosen AI provider's API documentation/dashboard. |
 | `AI_API_KEY` | Secret key for that AI provider. | Create an API key in that provider's developer dashboard. Keep it server-side. |
-| `AI_MODEL` | Model identifier accepted by that provider. | Provider's model list/API documentation. |
+| `AI_MODEL` | Model identifier accepted by that provider. The example defaults to `gpt-4o-mini`. | Provider's model list/API documentation. |
 | `DISCORD_TOKEN` | Discord bot token. | Discord Developer Portal → Applications → your app → Bot → Reset Token/Copy. |
 | `DISCORD_CLIENT_ID` | Discord application ID. | Discord Developer Portal → your app → General Information → Application ID. |
 | `DISCORD_GUILD_ID` | Optional test server ID for instant guild command registration. | Discord → enable Developer Mode → right-click your server → Copy Server ID. Leave blank for global commands. |

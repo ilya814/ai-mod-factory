@@ -12,7 +12,9 @@ test("Java starter creates loader metadata and a documented Gradle scaffold", ()
   assert.ok(paths.has("src/main/java/com/nexmod/test_magic_mod/ModEntrypoint.java"));
   assert.match(files.find(file => file.path === "README.md").content, /not yet a loader-ready playable mod/i);
   const report = validateJavaProject({ loader: "forge", minecraftVersion: "1.20.1", settings: {} }, files);
-  assert.equal(report.valid, true);
+  assert.equal(report.valid, false);
+  assert.ok(report.issues.some(issue => issue.code === "LOADER_GRADLE_PLUGIN_MISSING"));
+  assert.equal(report.checks.find(check => check.name === "Loader Gradle plugin").status, "failed");
   assert.equal(report.checks.find(check => check.name === "Gradle compilation").status, "not_run");
 });
 

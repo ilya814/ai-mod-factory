@@ -79,3 +79,31 @@ test("remote runner rejects oversized responses before parsing JSON", async () =
     }), /10 MiB/i);
   });
 });
+
+
+test("remote runner cancels streamed responses that exceed the size limit", async () => {
+  await withRunnerEnv(async () => {
+    let cancelled = false;
+    globalThis.fetch = async () => ({
+      ok: true,
+      body: {
+        getReader() {
+          let sent = false;
+          return {
+            async read() {
+              if (sent) return { done: true };
+              sent = true;
+              return { done: false, value: new Uint8Array(10 * 1024 * 1024 + 1) };
+            },
+            async cancel() { cancelled = true; },
+            releaseLock() {}
+          };
+        }
+      }
+    });
+    await assert.rejects(() => executeRemoteBuild({
+      project: { id: "p1", name: "Example", platform: "java" }, files: [], validation: {}
+    }), /10 MiB/i);
+    assert.equal(cancelled, true);
+  });
+});

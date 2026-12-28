@@ -1,7 +1,8 @@
 import http from "node:http";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { spawn } from "node:child_process";
-import { mkdtemp, mkdir, writeFile, readFile, rm, stat } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, rm, stat } from "node:fs/promises";
+import { createReadStream } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 
@@ -121,6 +122,21 @@ async function executeBuild(body) {
   }
 }
 const server = http.createServer(async (req, res) => {
+  const artifactMatch = req.method === "GET" ? req.url.match(/^\\/v1\\/artifacts\\/([0-9a-f-]{36})\\/([A-Za-z0-9._-]{1,160})$/i) : null;
+  if (artifactMatch) {
+    const auth = req.headers.authorization || "";
+    if (!equalSecret(auth.startsWith("Bearer ") ? auth.slice(7) : "", TOKEN)) return send(res, 401, { error: "Unauthorized." });
+    const [, jobId, filename] = artifactMatch;
+    if (!TOKEN || !/^[0-9a-f-]{36}$/i.test(jobId) || !/\\.(jar|zip|mcpack|mcaddon)$/i.test(filename)) return send(res, 404, { error: "Artifact not found." });
+    const filePath = path.join(ARTIFACT_ROOT, jobId, filename);
+    try {
+      const info = await stat(filePath);
+      if (!info.isFile() || info.size > 100 * 1024 * 1024) return send(res, 404, { error: "Artifact not found." });
+      res.writeHead(200, { "content-type": "application/octet-stream", "content-length": info.size, "content-disposition": 'attachment; filename="' + filename.replace(/["\\\\]/g, "_") + '"', "cache-control": "private, no-store" });
+      createReadStream(filePath).pipe(res);
+      return;
+    } catch { return send(res, 404, { error: "Artifact not found." }); }
+  }
   if (req.method === "GET" && req.url === "/health") return send(res, 200, { ok: true, service: "ai-mod-factory-runner", active, maxConcurrent: MAX_CONCURRENT });
   if (req.method !== "POST" || req.url !== "/v1/builds") return send(res, 404, { error: "Not found." });
   const auth = req.headers.authorization || "";

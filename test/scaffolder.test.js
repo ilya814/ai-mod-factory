@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createBedrockStarterFiles, createJavaStarterFiles } from "../src/engines/scaffolder.js";
-import { validateBedrockProject, validateJavaProject } from "../src/engines/" + "bedrock.js";
+import { validateBedrockProject } from "../src/engines/bedrock.js";
+import { validateJavaProject } from "../src/engines/java.js";
 
 test("Java starter creates loader metadata and a documented Gradle scaffold", () => {
   const files = createJavaStarterFiles({ name: "Test Magic Mod", platform: "java", loader: "forge", minecraftVersion: "1.20.1" });

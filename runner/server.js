@@ -8,6 +8,7 @@ import os from "node:os";
 const PORT = Number(process.env.PORT || 8787);
 const TOKEN = process.env.BUILD_RUNNER_TOKEN || "";
 const ROOT = process.env.RUNNER_WORK_ROOT || path.join(os.tmpdir(), "nex-mod-runner");
+const ARTIFACT_ROOT = process.env.RUNNER_ARTIFACT_ROOT || path.join(ROOT, "retained-artifacts");
 const IMAGE = process.env.RUNNER_BUILD_IMAGE || "ghcr.io/ilya814/ai-mod-factory-build-image:latest";
 const MAX_BODY = 20 * 1024 * 1024;
 const MAX_FILES = 100;
@@ -67,7 +68,7 @@ async function executeBuild(body) {
   const jobId = randomUUID();
   const jobRoot = await mkdtemp(path.join(ROOT, "job-"));
   const source = path.join(jobRoot, "source");
-  const artifacts = path.join(jobRoot, "artifacts");
+  const artifacts = path.join(ARTIFACT_ROOT, jobId);
   await mkdir(source, { recursive: true });
   await mkdir(artifacts, { recursive: true });
   try {
@@ -108,7 +109,7 @@ async function executeBuild(body) {
     const succeeded = result.code === 0 && !result.timedOut && files.length > 0;
     return {
       protocolVersion: 1, status: succeeded ? "succeeded" : "failed", jobId,
-      ...(files[0] ? { artifactPath: "artifacts/" + files[0].name } : {}),
+      ...(files[0] ? { artifactPath: "artifacts/" + jobId + "/" + files[0].name } : {}),
       logs: (result.output || "").split(/\r?\n/).filter(Boolean).slice(-2000),
       tests: [
         { name: platform === "java" ? "Gradle build" : "Bedrock pack packaging", status: succeeded ? "passed" : "failed", reason: result.timedOut ? "Build timed out." : undefined },
@@ -137,6 +138,7 @@ const server = http.createServer(async (req, res) => {
   } finally { active--; }
 });
 await mkdir(ROOT, { recursive: true });
+await mkdir(ARTIFACT_ROOT, { recursive: true });
 server.listen(PORT, "0.0.0.0", () => {
   if (!TOKEN) process.stderr.write("WARNING: BUILD_RUNNER_TOKEN is not configured; build endpoint will reject requests.\\n");
   process.stdout.write("AI Mod Factory isolated runner listening on " + PORT + "\\n");

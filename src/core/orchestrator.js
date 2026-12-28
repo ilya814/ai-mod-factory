@@ -99,7 +99,7 @@ export const orchestrator = {
     if (!["openai", "openai-compatible"].includes(provider)) {
       return { status: "unsupported_ai_provider", message: "Deze AI-provider wordt nog niet ondersteund.", projectId: project.id, plan, generatedFiles: [], safety: "Er is geen code uitgevoerd." };
     }
-    const base = (process.env.AI_BASE_URL || (provider === "openai" ? "https://api.openai.com/v1" : "")).replace(/\\/$/, "");
+    const base = (process.env.AI_BASE_URL || (provider === "openai" ? "https://api.openai.com/v1" : "")).replace(/\/$/, "");
     const apiKey = process.env.AI_API_KEY;
     const model = process.env.AI_MODEL || (provider === "openai" ? "gpt-4o-mini" : "");
     if (!apiKey || !model || !base) {

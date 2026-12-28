@@ -224,6 +224,7 @@ apiRouter.get("/assets", async (req, res, next) => {
   try { res.json({ assets: await store.listAssets(req.user.id) }); } catch (e) { next(e); }
 });
 apiRouter.use((err, _req, res, _next) => {
-  const status = err.name === "ZodError" ? 400 : err.type === "entity.too.large" ? 413 : 500;
-  res.status(status).json({ error: status === 400 ? "Invalid request" : status === 413 ? "Upload exceeds the 6 MB limit" : "Internal server error", details: status === 400 ? err.issues : undefined });
+  const status = err.name === "ZodError" ? 400 : err.type === "entity.too.large" ? 413 : Number.isInteger(err.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
+  const safeMessage = status === 400 ? "Invalid request" : status === 413 ? "Upload exceeds the 6 MB limit" : status === 500 ? "Internal server error" : String(err.message || "Request failed").slice(0, 600);
+  res.status(status).json({ error: safeMessage, details: status === 400 ? err.issues : undefined });
 });

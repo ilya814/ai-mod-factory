@@ -43,3 +43,26 @@ test("Bedrock validator rejects duplicate UUIDs and unresolved pack dependencies
   assert.ok(report.issues.some(issue => issue.code === "MANIFEST_UUID_DUPLICATE"));
   assert.ok(report.issues.some(issue => issue.code === "MANIFEST_DEPENDENCY_UNRESOLVED"));
 });
+
+
+test("Java generator emits loader-specific Gradle setup and entrypoint when exact versions are configured", () => {
+  const cases = [
+    { loader: "forge", settings: { loaderPluginVersion: "6.0.24", loaderVersion: "47.2.0" }, plugin: "net.minecraftforge.gradle", entry: "net.minecraftforge.fml.common.Mod" },
+    { loader: "neoforge", settings: { loaderPluginVersion: "2.0.80", loaderVersion: "20.4.237" }, plugin: "net.neoforged.moddev", entry: "net.neoforged.fml.common.Mod" },
+    { loader: "fabric", settings: { loaderPluginVersion: "1.8.14", loaderVersion: "0.16.10", mappingsVersion: "1.20.1+build.10" }, plugin: "fabric-loom", entry: "net.fabricmc.api.ModInitializer" }
+  ];
+  for (const item of cases) {
+    const files = createJavaStarterFiles({ name: "Configured Mod", loader: item.loader, minecraftVersion: "1.20.1", settings: item.settings });
+    const build = files.find(file => file.path === "build.gradle").content;
+    const source = files.find(file => file.path.endsWith("ModEntrypoint.java")).content;
+    assert.ok(build.includes(item.plugin), item.loader + " Gradle plugin missing");
+    assert.ok(source.includes(item.entry), item.loader + " entrypoint missing");
+  }
+});
+
+test("Java Fabric generator requires an exact mappings version", () => {
+  assert.throws(() => createJavaStarterFiles({
+    name: "Fabric Test", loader: "fabric", minecraftVersion: "1.20.1",
+    settings: { loaderPluginVersion: "1.8.14", loaderVersion: "0.16.10" }
+  }), /mappingsVersion/);
+});

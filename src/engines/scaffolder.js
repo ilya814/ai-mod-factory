@@ -49,7 +49,7 @@ export function createBedrockStarterFiles(project) {
   };
   const resourceManifest = {
     format_version: 2,
-    header: { name: name + " Resources", description, uuid: resourceHeader, version: [1, 0, 0], min_engine_version: [1, 20, 0] },
+    header: { name: name + " Resources", description, uuid: resourceHeader, version: [1, 0, 0], min_engine_version: [1, 20, 0], dependencies: [{ uuid: behaviorHeader, version: [1, 0, 0] }] },
     modules: [{ type: "resources", uuid: resourceModule, version: [1, 0, 0] }]
   };
   return [

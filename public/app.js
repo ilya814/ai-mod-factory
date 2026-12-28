@@ -32,7 +32,9 @@ function showAuth(message="") {
 async function submitAuth(event) {
  event.preventDefault();
  if (!authConfig?.enabled) return showAuth("Supabase Auth is nog niet geconfigureerd op de server.");
- const form = new FormData(event.currentTarget);
+ const formElement = event.target;
+ if (!(formElement instanceof HTMLFormElement)) return showAuth("Formulier niet gevonden. Vernieuw de pagina en probeer opnieuw.");
+ const form = new FormData(formElement);
  const endpoint = authMode==="login" ? "/auth/v1/token?grant_type=password" : "/auth/v1/signup";
  const response = await fetch(authConfig.url.replace(/\/$/,"")+endpoint,{method:"POST",headers:{"content-type":"application/json",apikey:authConfig.publishableKey},body:JSON.stringify({email:form.get("email"),password:form.get("password")})});
  const data = await response.json().catch(()=>({}));

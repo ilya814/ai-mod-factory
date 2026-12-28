@@ -78,7 +78,7 @@ apiRouter.post("/projects/:id/scaffold", async (req, res, next) => {
       loaderPluginVersion: z.string().regex(/^[A-Za-z0-9.+_-]{1,40}$/).optional(),
       loaderVersion: z.string().regex(/^[A-Za-z0-9.+_-]{1,40}$/).optional(),
       mappingsVersion: z.string().regex(/^[A-Za-z0-9.+_-]{1,60}$/).optional(),
-      fabricApiVersion: z.string().regex(/^[A-Za-z0-9.+_-]{1,60}$/).optional(),
+      fabricApiVersion: z.string().regex(/^[A-Za-z0-9.+_-]{1,60}$/).or(z.literal("")).optional(),
       javaVersion: z.union([z.literal(17), z.literal(21)]).optional()
     }).parse(req.body?.settings || {});
     const scaffoldProject = { ...project, settings: { ...(project.settings || {}), ...scaffoldSettings } };

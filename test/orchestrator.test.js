@@ -69,6 +69,20 @@ test("unsafe generated paths are rejected before files can be saved", async () =
   }
 });
 
+test("malformed structured output is rejected before project files can be saved", async () => {
+  setAiEnv();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({
+    summary: "Invalid warnings", files: [], warnings: [42]
+  }) } }] }), { status: 200 });
+  try {
+    await assert.rejects(() => orchestrator.run({ project, prompt: "Review this mod" }), /uitvoerformaat/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreEnv();
+  }
+});
+
 test("provider authentication failures are mapped to safe actionable errors", async () => {
   setAiEnv();
   const originalFetch = globalThis.fetch;

@@ -21,6 +21,7 @@ test("Bedrock starter creates valid Behavior and Resource pack manifests", () =>
   const manifests = files.filter(file => file.path.endsWith("manifest.json")).map(file => JSON.parse(file.content));
   assert.equal(manifests.length, 2);
   assert.notEqual(manifests[0].header.uuid, manifests[1].header.uuid);
+  assert.deepEqual(manifests[1].header.dependencies, [{ uuid: manifests[0].header.uuid, version: [1, 0, 0] }]);
   assert.ok(manifests.every(manifest => manifest.modules.length === 1));
   assert.ok(files.some(file => file.path === "behavior_pack/functions/tick.json"));
   assert.ok(files.some(file => file.path === "resource_pack/texts/en_US.lang"));

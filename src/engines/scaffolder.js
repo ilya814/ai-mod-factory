@@ -58,7 +58,6 @@ export function createJavaStarterFiles(project) {
     entrypoint = 'package ' + pkg + ';\n\n/** Configure exact loader versions to generate a loader-specific entrypoint. */\npublic final class ModEntrypoint {\n    private ModEntrypoint() {}\n}\n';
   }
   const properties = "org.gradle.jvmargs=-Xmx2G\norg.gradle.daemon=false\nminecraft_version=" + version + "\nmod_id=" + modId + "\nmod_version=1.0.0\n";
-  const entrypoint = 'package ' + pkg + ';\n\n/**\n * Starter entrypoint. Loader-specific initialization must be added\n * after selecting the exact loader/API versions for this Minecraft release.\n */\npublic final class ModEntrypoint {\n    private ModEntrypoint() {}\n}\n';
   return [
     { path: "settings.gradle", content: 'rootProject.name = "' + modId + '"\n' },
     { path: "build.gradle", content: build },

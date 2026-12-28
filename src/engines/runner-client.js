@@ -49,8 +49,31 @@ export async function executeRemoteBuild({ project, files, validation }) {
   if (!response.ok) throw new Error(`Build runner returned HTTP ${response.status}.`);
   const declaredBytes = Number(response.headers?.get?.("content-length") || 0);
   if (declaredBytes > MAX_RUNNER_RESPONSE_BYTES) throw new Error("Build runner response exceeds the 10 MiB limit.");
-  const responseText = await response.text();
-  if (Buffer.byteLength(responseText, "utf8") > MAX_RUNNER_RESPONSE_BYTES) throw new Error("Build runner response exceeds the 10 MiB limit.");
+  let responseText;
+  if (response.body?.getReader) {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let received = 0;
+    let text = "";
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        received += value.byteLength;
+        if (received > MAX_RUNNER_RESPONSE_BYTES) {
+          await reader.cancel();
+          throw new Error("Build runner response exceeds the 10 MiB limit.");
+        }
+        text += decoder.decode(value, { stream: true });
+      }
+      responseText = text + decoder.decode();
+    } finally {
+      reader.releaseLock?.();
+    }
+  } else {
+    responseText = await response.text();
+    if (Buffer.byteLength(responseText, "utf8") > MAX_RUNNER_RESPONSE_BYTES) throw new Error("Build runner response exceeds the 10 MiB limit.");
+  }
   let result;
   try { result = JSON.parse(responseText); } catch { throw new Error("Build runner returned invalid JSON."); }
   if (result?.protocolVersion !== 1 || !["succeeded", "failed"].includes(result.status)) {

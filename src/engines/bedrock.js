@@ -36,13 +36,15 @@ export function validateBedrockProject(project = {}, files = []) {
       continue;
     }
     if (path !== "manifest.json" && !path.endsWith("/manifest.json")) continue;
-    registerUuid(parsed.header?.uuid, path, "Manifest header");
+    if (!uuid(parsed.header?.uuid)) add(issues, "error", "MANIFEST_HEADER_UUID", "Manifest header needs a valid UUID.", path);
+    else registerUuid(parsed.header.uuid, path, "Manifest header");
     if (!version3(parsed.header?.version)) add(issues, "error", "MANIFEST_HEADER_VERSION", "Manifest header version must be [major, minor, patch].", path);
-    if (!version3(parsed.header?.min_engine_version)) add(issues, "error", "MANIFEST_ENGINE_VERSION", "Manifest must declare a three-part minimum engine version.", path);
+    if (parsed.header?.min_engine_version !== undefined && !version3(parsed.header.min_engine_version)) add(issues, "error", "MANIFEST_ENGINE_VERSION", "Manifest minimum engine version must be [major, minor, patch].", path);
     if (!Array.isArray(parsed.modules) || parsed.modules.length === 0) add(issues, "error", "MANIFEST_MODULES", "Manifest must declare at least one module.", path);
     const moduleTypes = new Set();
     for (const [i, module] of (Array.isArray(parsed.modules) ? parsed.modules : []).entries()) {
-      registerUuid(module.uuid, path, "Module " + (i + 1));
+      if (!uuid(module.uuid)) add(issues, "error", "MANIFEST_MODULE_UUID", "Module " + (i + 1) + " needs a valid UUID.", path);
+      else registerUuid(module.uuid, path, "Module " + (i + 1));
       if (!version3(module.version)) add(issues, "error", "MANIFEST_MODULE_VERSION", "Module " + (i + 1) + " needs a three-part version.", path);
       if (module.type) moduleTypes.add(module.type);
       if (module.type === "script") {

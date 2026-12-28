@@ -28,3 +28,18 @@ test("Bedrock starter creates valid Behavior and Resource pack manifests", () =>
   assert.ok(files.some(file => file.path === "behavior_pack/functions/tick.json"));
   assert.ok(files.some(file => file.path === "resource_pack/texts/en_US.lang"));
 });
+
+
+test("Bedrock validator rejects duplicate UUIDs and unresolved pack dependencies", () => {
+  const files = createBedrockStarterFiles({ name: "Validation Test", platform: "bedrock", minecraftVersion: "1.21.0" });
+  const resource = JSON.parse(files.find(file => file.path === "resource_pack/manifest.json").content);
+  resource.header.dependencies[0].uuid = "11111111-1111-4111-8111-111111111111";
+  files.find(file => file.path === "resource_pack/manifest.json").content = JSON.stringify(resource);
+  const behavior = JSON.parse(files.find(file => file.path === "behavior_pack/manifest.json").content);
+  behavior.modules[0].uuid = behavior.header.uuid;
+  files.find(file => file.path === "behavior_pack/manifest.json").content = JSON.stringify(behavior);
+  const report = validateBedrockProject({ minecraftVersion: "1.21.0" }, files);
+  assert.equal(report.valid, false);
+  assert.ok(report.issues.some(issue => issue.code === "MANIFEST_UUID_DUPLICATE"));
+  assert.ok(report.issues.some(issue => issue.code === "MANIFEST_DEPENDENCY_UNRESOLVED"));
+});

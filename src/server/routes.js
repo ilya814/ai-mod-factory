@@ -5,6 +5,7 @@ import { orchestrator } from "../core/orchestrator.js";
 import { store } from "../core/store.js";
 import { validateBedrockProject } from "../engines/bedrock.js";
 import { validateJavaProject } from "../engines/java.js";
+import { createBedrockStarterFiles, createJavaStarterFiles } from "../engines/scaffolder.js";
 import { requestBuild } from "../engines/build-manager.js";
 import { exportProject } from "../engines/exporter.js";
 import { isSafeProjectPath } from "../core/project-path.js";
@@ -65,6 +66,28 @@ apiRouter.put("/projects/:id/files", async (req, res, next) => {
     if (existingFiles.length) await store.createProjectBackup(project.id, req.user.id, "Automatic backup before file edit");
     const saved = await store.saveProjectFiles(project.id, files);
     res.json({ saved: saved.length });
+  } catch (e) { next(e); }
+});
+apiRouter.post("/projects/:id/scaffold", async (req, res, next) => {
+  try {
+    const project = await store.getProject(req.params.id, req.user.id);
+    if (!project) return res.status(404).json({ error: "Project not found" });
+    const existingFiles = await store.listProjectFiles(project.id);
+    if (existingFiles.length) return res.status(409).json({ error: "Dit project bevat al bestanden. Maak eerst een back-up en gebruik AI Mod Creator om bestaande bestanden uit te breiden." });
+    const files = project.platform === "java"
+      ? createJavaStarterFiles(project)
+      : createBedrockStarterFiles(project);
+    const saved = await store.saveProjectFiles(project.id, files);
+    const report = project.platform === "java"
+      ? validateJavaProject(project, saved)
+      : validateBedrockProject(project, saved);
+    res.status(201).json({
+      scaffolded: saved.length,
+      report,
+      message: project.platform === "java"
+        ? "Java-bronstructuur aangemaakt. Configureer nog de exacte loader-Gradle-plugin en dependencies; er is nog geen speelbare mod gebouwd."
+        : "Behavior Pack en Resource Pack basis aangemaakt en statisch gevalideerd."
+    });
   } catch (e) { next(e); }
 });
 apiRouter.get("/projects/:id/files", async (req, res, next) => {

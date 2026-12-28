@@ -21,7 +21,42 @@ export function createJavaStarterFiles(project) {
     : loader === "forge"
       ? 'modLoader="javafml"\nloaderVersion="[47,)"\nlicense="All Rights Reserved"\n\n[[mods]]\nmodId="' + modId + '"\nversion="1.0.0"\ndisplayName="' + name.replace(/"/g, "") + '"\ndescription="""\n' + (project.description || "A Minecraft mod created with AI Mod Factory.").replace(/"""/g, "") + '\n"""\n'
       : 'modLoader="javafml"\nloaderVersion="[2,)"\nlicense="All Rights Reserved"\n\n[[mods]]\nmodId="' + modId + '"\nversion="1.0.0"\ndisplayName="' + name.replace(/"/g, "") + '"\ndescription="""\n' + (project.description || "A Minecraft mod created with AI Mod Factory.").replace(/"""/g, "") + '\n"""\n';
-  const build = 'plugins { id "java" }\n\ngroup = "' + pkg + '"\nversion = "1.0.0"\n\njava { toolchain { languageVersion = JavaLanguageVersion.of(17) } }\n\n// Starter scaffold only: add the exact ' + loader + ' Gradle plugin and loader dependencies\n// for Minecraft ' + version + ' before expecting an in-game mod build.\n\njar { manifest { attributes("Implementation-Title": "' + name.replace(/"/g, "") + '", "Implementation-Version": project.version) } }\n';
+  const settings = project.settings || {};
+  const pluginVersion = String(settings.loaderPluginVersion || "").trim();
+  const loaderVersion = String(settings.loaderVersion || "").trim();
+  const javaVersion = Number(settings.javaVersion || 17);
+  const configured = Boolean(pluginVersion && loaderVersion && Number.isInteger(javaVersion));
+  let build;
+  let entrypoint;
+  if (configured && loader === "forge") {
+    build = 'buildscript { repositories { maven { url = "https://maven.minecraftforge.net" }; mavenCentral() }; dependencies { classpath "net.minecraftforge.gradle:ForgeGradle:' + pluginVersion + '" } }\n' +
+      'apply plugin: "net.minecraftforge.gradle"\napply plugin: "eclipse"\n\n' +
+      'group = "' + pkg + '"\nversion = "1.0.0"\n\n' +
+      'java { toolchain { languageVersion = JavaLanguageVersion.of(' + javaVersion + ') } }\n' +
+      'minecraft { mappings channel: "official", version: "' + version + '" }\n' +
+      'dependencies { minecraft "net.minecraftforge:forge:' + version + '-' + loaderVersion + '" }\n';
+    entrypoint = 'package ' + pkg + ';\n\nimport net.minecraftforge.fml.common.Mod;\n\n@Mod("' + modId + '")\npublic final class ModEntrypoint {\n    public ModEntrypoint() {}\n}\n';
+  } else if (configured && loader === "neoforge") {
+    build = 'plugins { id "net.neoforged.moddev" version "' + pluginVersion + '" }\n\n' +
+      'group = "' + pkg + '"\nversion = "1.0.0"\n\n' +
+      'java { toolchain { languageVersion = JavaLanguageVersion.of(' + javaVersion + ') } }\n' +
+      'neoForge { version = "' + version + '-' + loaderVersion + '" }\n';
+    entrypoint = 'package ' + pkg + ';\n\nimport net.neoforged.fml.common.Mod;\n\n@Mod("' + modId + '")\npublic final class ModEntrypoint {\n    public ModEntrypoint() {}\n}\n';
+  } else if (configured && loader === "fabric") {
+    const mappingsVersion = String(settings.mappingsVersion || "").trim();
+    const fabricApiVersion = String(settings.fabricApiVersion || "").trim();
+    if (!mappingsVersion) throw new Error("Voor Fabric moet settings.mappingsVersion exact zijn ingesteld (Yarn-versie).");
+    build = 'plugins { id "fabric-loom" version "' + pluginVersion + '" }\n\n' +
+      'group = "' + pkg + '"\nversion = "1.0.0"\n\n' +
+      'base { archivesName = "' + modId + '" }\n' +
+      'dependencies { minecraft "com.mojang:minecraft:' + version + '"; mappings "net.fabricmc:yarn:' + mappingsVersion + ':v2"; modImplementation "net.fabricmc:fabric-loader:' + loaderVersion + '"' +
+      (fabricApiVersion ? '; modImplementation "net.fabricmc.fabric-api:fabric-api:' + fabricApiVersion + '"' : '') + ' }\n' +
+      'java { toolchain { languageVersion = JavaLanguageVersion.of(' + javaVersion + ') }; withSourcesJar() }\n';
+    entrypoint = 'package ' + pkg + ';\n\nimport net.fabricmc.api.ModInitializer;\n\npublic final class ModEntrypoint implements ModInitializer {\n    @Override public void onInitialize() {}\n}\n';
+  } else {
+    build = 'plugins { id "java" }\n\ngroup = "' + pkg + '"\nversion = "1.0.0"\n\njava { toolchain { languageVersion = JavaLanguageVersion.of(17) } }\n\n// Starter scaffold only: exact loader plugin/dependency versions are not configured.\n// Set settings.loaderPluginVersion and settings.loaderVersion; Fabric also needs settings.mappingsVersion.\n';
+    entrypoint = 'package ' + pkg + ';\n\n/** Configure exact loader versions to generate a loader-specific entrypoint. */\npublic final class ModEntrypoint {\n    private ModEntrypoint() {}\n}\n';
+  }
   const properties = "org.gradle.jvmargs=-Xmx2G\norg.gradle.daemon=false\nminecraft_version=" + version + "\nmod_id=" + modId + "\nmod_version=1.0.0\n";
   const entrypoint = 'package ' + pkg + ';\n\n/**\n * Starter entrypoint. Loader-specific initialization must be added\n * after selecting the exact loader/API versions for this Minecraft release.\n */\npublic final class ModEntrypoint {\n    private ModEntrypoint() {}\n}\n';
   return [

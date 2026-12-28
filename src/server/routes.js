@@ -74,8 +74,16 @@ apiRouter.post("/projects/:id/scaffold", async (req, res, next) => {
     if (!project) return res.status(404).json({ error: "Project not found" });
     const existingFiles = await store.listProjectFiles(project.id);
     if (existingFiles.length) return res.status(409).json({ error: "Dit project bevat al bestanden. Maak eerst een back-up en gebruik AI Mod Creator om bestaande bestanden uit te breiden." });
+    const scaffoldSettings = z.object({
+      loaderPluginVersion: z.string().regex(/^[A-Za-z0-9.+_-]{1,40}$/).optional(),
+      loaderVersion: z.string().regex(/^[A-Za-z0-9.+_-]{1,40}$/).optional(),
+      mappingsVersion: z.string().regex(/^[A-Za-z0-9.+_-]{1,60}$/).optional(),
+      fabricApiVersion: z.string().regex(/^[A-Za-z0-9.+_-]{1,60}$/).optional(),
+      javaVersion: z.union([z.literal(17), z.literal(21)]).optional()
+    }).parse(req.body?.settings || {});
+    const scaffoldProject = { ...project, settings: { ...(project.settings || {}), ...scaffoldSettings } };
     const files = project.platform === "java"
-      ? createJavaStarterFiles(project)
+      ? createJavaStarterFiles(scaffoldProject)
       : createBedrockStarterFiles(project);
     const saved = await store.saveProjectFiles(project.id, files);
     const report = project.platform === "java"
